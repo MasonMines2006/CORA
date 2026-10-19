@@ -13,6 +13,7 @@ interface UsersTableProps {
   onRoleChange: (user: AdminUser, role: Role) => void;
   onActiveChange: (user: AdminUser, isActive: boolean) => void;
   onResetLink: (user: AdminUser) => void;
+  onUnlock: (user: AdminUser) => void;
 }
 
 function formatDate(iso: string | null): string {
@@ -22,7 +23,25 @@ function formatDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export const UsersTable: React.FC<UsersTableProps> = ({ users, myId, onRoleChange, onActiveChange, onResetLink }) => (
+const STATUS_STYLE: Record<AdminUser['status'], { label: string; className: string }> = {
+  active: { label: 'Active', className: 'font-semibold text-emerald-700' },
+  // Amber (not red): it lifts by itself after 15 minutes, or an admin can unlock it.
+  locked: { label: 'Locked (too many wrong passwords)', className: 'font-semibold text-amber-700' },
+  deactivated: { label: 'Deactivated', className: 'font-semibold text-slate-500' },
+};
+
+const StatusLabel: React.FC<{ status: AdminUser['status'] }> = ({ status }) => (
+  <span className={STATUS_STYLE[status].className}>{STATUS_STYLE[status].label}</span>
+);
+
+export const UsersTable: React.FC<UsersTableProps> = ({
+  users,
+  myId,
+  onRoleChange,
+  onActiveChange,
+  onResetLink,
+  onUnlock,
+}) => (
   // Admin is desktop-first; on small screens the table scrolls inside its card.
   <div className='overflow-x-auto rounded-[16px] border border-slate-200 bg-white'>
     <table className='w-full min-w-[720px] text-left text-[14px]'>
@@ -48,7 +67,9 @@ export const UsersTable: React.FC<UsersTableProps> = ({ users, myId, onRoleChang
       <tbody>
         {users.map((user) => {
           const isMe = user.id === myId;
-          const isActive = user.status === 'active';
+          // Locked = too many wrong passwords recently; the account itself is still active.
+          const isActive = user.status !== 'deactivated';
+          const isLocked = user.status === 'locked';
           const hasPassword = user.sign_in_method === 'password';
           return (
             <tr key={user.id} className='border-b border-slate-100 last:border-0'>
@@ -76,13 +97,16 @@ export const UsersTable: React.FC<UsersTableProps> = ({ users, myId, onRoleChang
                 </select>
               </td>
               <td className='px-4 py-3'>
-                <span className={isActive ? 'font-semibold text-emerald-700' : 'font-semibold text-slate-500'}>
-                  {isActive ? 'Active' : 'Deactivated'}
-                </span>
+                <StatusLabel status={user.status} />
               </td>
               <td className='px-4 py-3 text-slate-500'>{formatDate(user.last_login)}</td>
               <td className='px-4 py-3'>
                 <div className='flex justify-end gap-2'>
+                  {isLocked && (
+                    <button type='button' className='btn btn-secondary btn-sm' onClick={() => onUnlock(user)}>
+                      Unlock
+                    </button>
+                  )}
                   {hasPassword && (
                     <button type='button' className='btn btn-ghost btn-sm' onClick={() => onResetLink(user)}>
                       Reset link

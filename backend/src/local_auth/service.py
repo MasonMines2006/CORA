@@ -101,7 +101,35 @@ def user_from_session_token(token: str) -> Optional[dict]:
         return None
     if user["token_version"] != claims["ver"] or user["subject"] != claims["sub"]:
         return None
+    if store.is_session_revoked(claims["jti"]):
+        return None  # this session was ended by logout
     return user
+
+
+def logout(token: Optional[str]) -> None:
+    """End this one session token early. Other devices stay signed in.
+
+    Quietly does nothing for a missing, invalid or expired token: there is
+    nothing left to end, and logout should never fail for the person.
+    """
+    if not token:
+        return
+    try:
+        claims = tokens.read_session_token(token)
+    except tokens.InvalidSessionToken:
+        return
+    if user_from_session_token(token) is None:
+        return  # already dead (password changed, deactivated, or revoked): nothing to record
+    expires_at = datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
+    store.revoke_session(claims["jti"], expires_at)
+
+
+def unlock(user_id: int) -> Optional[dict]:
+    return store.unlock_user(user_id)
+
+
+def is_locked(user: dict) -> bool:
+    return _is_locked(user)
 
 
 def register(email: str, name: str, password: str) -> dict:

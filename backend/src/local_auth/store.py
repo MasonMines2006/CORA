@@ -44,7 +44,8 @@ def ensure_auth_tables() -> None:
                 ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
                 ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0,
                 ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0,
-                ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+                ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ,
+                ADD COLUMN IF NOT EXISTS last_failed_login TIMESTAMPTZ;
             """
         )
         # One local account per email. (The older index on email is deliberately
@@ -69,6 +70,15 @@ def ensure_auth_tables() -> None:
                 used_at TIMESTAMPTZ
             );
             CREATE INDEX IF NOT EXISTS auth_links_email_idx ON auth_links (lower(email));
+
+            -- Session tokens ended by logout before they expired. Rows are only
+            -- needed until the token would have expired anyway.
+            CREATE TABLE IF NOT EXISTS auth_revoked_tokens (
+                jti TEXT PRIMARY KEY,
+                expires_at TIMESTAMPTZ NOT NULL
+            );
+            -- Lets the "delete expired rows" cleanup skip straight to them.
+            CREATE INDEX IF NOT EXISTS auth_revoked_tokens_exp_idx ON auth_revoked_tokens (expires_at);
 
             CREATE TABLE IF NOT EXISTS auth_settings (
                 key TEXT PRIMARY KEY,
@@ -141,26 +151,74 @@ def get_user(user_id: int) -> Optional[dict]:
 
 
 def record_failed_login(user_id: int, max_failures: int, lock_minutes: int) -> None:
-    """Count one wrong password. On the last allowed one, lock and restart the count."""
+    """Count one wrong password. On the last allowed one, lock and restart the count.
+
+    Failures only count toward a lock if they are recent: when the previous one was
+    more than `lock_minutes` ago, counting starts again at 1. Otherwise four typos
+    last month plus one today would lock someone out.
+    """
+    params = {"max": max_failures, "mins": lock_minutes, "id": user_id}
+    # Two statements, one transaction (psycopg runs one statement per execute call).
     with get_pool().connection() as conn:
         conn.execute(
             """
             UPDATE app_users SET
-                locked_until = CASE WHEN failed_logins + 1 >= %(max)s
-                                    THEN NOW() + make_interval(mins => %(mins)s)
-                                    ELSE locked_until END,
-                failed_logins = CASE WHEN failed_logins + 1 >= %(max)s THEN 0 ELSE failed_logins + 1 END
+                failed_logins = CASE
+                    WHEN last_failed_login IS NULL
+                         OR last_failed_login < NOW() - make_interval(mins => %(mins)s) THEN 1
+                    ELSE failed_logins + 1 END,
+                last_failed_login = NOW()
             WHERE id = %(id)s;
             """,
-            {"max": max_failures, "mins": lock_minutes, "id": user_id},
+            params,
+        )
+        conn.execute(
+            """
+            UPDATE app_users SET
+                locked_until = NOW() + make_interval(mins => %(mins)s),
+                failed_logins = 0
+            WHERE id = %(id)s AND failed_logins >= %(max)s;
+            """,
+            params,
         )
         conn.commit()
+
+
+def unlock_user(user_id: int) -> Optional[dict]:
+    """Clear a lockout early (an admin vouched for the person)."""
+    with get_pool().connection() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE app_users SET locked_until = NULL, failed_logins = 0, last_failed_login = NULL
+            WHERE id = %s RETURNING {_USER_COLUMNS};
+            """,
+            (user_id,),
+        ).fetchone()
+        conn.commit()
+    return _user(row)
+
+
+def revoke_session(jti: str, expires_at: datetime) -> None:
+    """End one session token early. Also tidies away entries that have expired anyway."""
+    with get_pool().connection() as conn:
+        conn.execute("DELETE FROM auth_revoked_tokens WHERE expires_at < NOW();")
+        conn.execute(
+            "INSERT INTO auth_revoked_tokens (jti, expires_at) VALUES (%s, %s) ON CONFLICT (jti) DO NOTHING;",
+            (jti, expires_at),
+        )
+        conn.commit()
+
+
+def is_session_revoked(jti: str) -> bool:
+    with get_pool().connection() as conn:
+        row = conn.execute("SELECT 1 FROM auth_revoked_tokens WHERE jti = %s;", (jti,)).fetchone()
+    return row is not None
 
 
 def record_successful_login(user_id: int) -> None:
     with get_pool().connection() as conn:
         conn.execute(
-            "UPDATE app_users SET failed_logins = 0, locked_until = NULL, last_login = NOW() WHERE id = %s;",
+            "UPDATE app_users SET failed_logins = 0, locked_until = NULL, last_failed_login = NULL, last_login = NOW() WHERE id = %s;",
             (user_id,),
         )
         conn.commit()
@@ -170,7 +228,7 @@ def set_password(user_id: int, password_hash: str, conn=None) -> dict:
     """Store a new password hash and sign the person out everywhere (bump the token version)."""
     sql = f"""
         UPDATE app_users SET password_hash = %s, token_version = token_version + 1,
-               failed_logins = 0, locked_until = NULL
+               failed_logins = 0, locked_until = NULL, last_failed_login = NULL
         WHERE id = %s RETURNING {_USER_COLUMNS};
     """
     if conn is not None:

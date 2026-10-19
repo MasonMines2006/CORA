@@ -19,6 +19,7 @@ import {
   PendingInvite,
   Role,
   setEnrollment,
+  unlockUser,
   updateUser,
 } from '../../API/authApi';
 import { useSession } from '../../context/session';
@@ -68,6 +69,7 @@ const UsersAdmin: React.FC = () => {
 
   const changeRole = (user: AdminUser, role: Role) => act(() => updateUser(user.id, { role }));
   const changeActive = (user: AdminUser, isActive: boolean) => act(() => updateUser(user.id, { is_active: isActive }));
+  const unlock = (user: AdminUser) => act(() => unlockUser(user.id));
   const makeResetLink = (user: AdminUser) => act(async () => setResetLink(await issueResetLink(user.id)));
   const toggleEnrollment = () => act(async () => setOpenEnrollment(await setEnrollment(!openEnrollment)));
 
@@ -150,6 +152,7 @@ const UsersAdmin: React.FC = () => {
               onRoleChange={changeRole}
               onActiveChange={changeActive}
               onResetLink={makeResetLink}
+              onUnlock={unlock}
             />
             {invites.length > 0 && <PendingInvites invites={invites} />}
           </>

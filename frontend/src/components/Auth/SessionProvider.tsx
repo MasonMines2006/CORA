@@ -70,8 +70,9 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const signOut = useCallback(() => {
-    // Tell the server (it has nothing to clean up today), but don't wait for it.
-    logout().catch(() => undefined);
+    // Tell the server to end this session's token, so a copied token stops
+    // working. Pass the token explicitly: it is forgotten on the next line.
+    logout(readStoredSession()?.token).catch(() => undefined);
     clearStoredSession();
     sendTokenWithRequests(null);
     setUser(undefined);

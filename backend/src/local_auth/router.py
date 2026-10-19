@@ -121,8 +121,17 @@ def login(body: LoginRequest, request: Request):
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout():
-    """Nothing to do on the server: the browser forgets its token. Kept for a stable API."""
+def logout(request: Request):
+    """End this session's token on the server too, so a copied token stops working.
+
+    Always answers 204: signing out should never fail for the person. Past the
+    per-address budget it just skips the server-side step (the token still expires).
+    """
+    if not _login_limiter.allow(_client_key(request)):
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    header = request.headers.get("Authorization", "")
+    token = header.split(" ", 1)[1].strip() if header.lower().startswith("bearer ") else None
+    service.logout(token)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -205,6 +214,12 @@ def change_password(body: ChangePasswordRequest, user=Depends(get_current_user))
 
 # --- /admin --------------------------------------------------------------------
 
+def _status(user: dict) -> str:
+    if not user["is_active"]:
+        return "deactivated"
+    return "locked" if service.is_locked(user) else "active"
+
+
 def _admin_view(user: dict) -> dict:
     subject = user["subject"] or ""
     method = "password" if subject.startswith(store.LOCAL_SUBJECT_PREFIX) else subject.split("|", 1)[0]
@@ -213,7 +228,7 @@ def _admin_view(user: dict) -> dict:
         "email": user["email"],
         "name": user["name"],
         "role": user["role"],
-        "status": "active" if user["is_active"] else "deactivated",
+        "status": _status(user),
         "sign_in_method": method,
         "last_login": user["last_login"].isoformat() if user["last_login"] else None,
         "created_at": user["created_at"].isoformat() if user["created_at"] else None,
@@ -249,6 +264,16 @@ def admin_reset_link(user_id: int, admin=Depends(require_role(ADMIN_ROLES))):
     # Audit trail: a reset link can take over an account, so record who made it.
     logger.warning("Admin %s issued a password reset link for user %s", admin.get("auth0_sub"), user_id)
     return link
+
+
+@admin_router.post("/users/{user_id}/unlock")
+def admin_unlock_user(user_id: int, admin=Depends(require_role(ADMIN_ROLES))):
+    """Lift a lockout early, e.g. someone else kept guessing their password."""
+    user = service.unlock(user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    logger.warning("Admin %s unlocked user %s", admin.get("auth0_sub"), user_id)
+    return _admin_view(user)
 
 
 @admin_router.get("/invites")

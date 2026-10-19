@@ -61,6 +61,8 @@ def issue_session_token(*, user_id: int, subject: str, token_version: int, keep_
         "sub": subject,
         "uid": user_id,
         "ver": token_version,
+        # A random id for this one session, so logout can revoke just this token.
+        "jti": secrets.token_urlsafe(16),
         "iss": ISSUER,
         "iat": now,
         "exp": expires_at,
@@ -76,7 +78,11 @@ def read_session_token(token: str) -> dict:
         claims = jwt.decode(token, jwt_secret(), algorithms=[ALGORITHM], issuer=ISSUER)
     except JWTError as exc:
         raise InvalidSessionToken("Invalid or expired session") from exc
-    if not isinstance(claims.get("uid"), int) or not isinstance(claims.get("ver"), int):
+    if (
+        not isinstance(claims.get("uid"), int)
+        or not isinstance(claims.get("ver"), int)
+        or not isinstance(claims.get("jti"), str)
+    ):
         raise InvalidSessionToken("Invalid session")
     return claims
 

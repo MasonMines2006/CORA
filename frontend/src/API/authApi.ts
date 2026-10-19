@@ -47,7 +47,7 @@ export interface AdminUser {
   email: string;
   name: string | null;
   role: Role;
-  status: 'active' | 'deactivated';
+  status: 'active' | 'locked' | 'deactivated';
   sign_in_method: string;
   last_login: string | null;
   created_at: string | null;
@@ -110,7 +110,14 @@ export const getAuthConfig = () => call<AuthConfig>(api.get('/auth/config'));
 export const login = (email: string, password: string, keepSignedIn: boolean) =>
   call<SessionResponse>(api.post('/auth/login', { email, password, keep_signed_in: keepSignedIn }));
 
-export const logout = () => call<void>(api.post('/auth/logout'));
+/**
+ * Ends this session on the server. The token is passed in explicitly because
+ * sign-out forgets the stored token straight away, before the request is sent.
+ */
+export const logout = (token?: string) =>
+  call<void>(
+    api.post('/auth/logout', undefined, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+  );
 
 export const getMe = () => call<SessionUser>(api.get('/auth/me'));
 
@@ -144,6 +151,8 @@ export const createInvites = (emails: string[], role: Role) =>
 
 export const updateUser = (userId: number, changes: { role?: Role; is_active?: boolean }) =>
   call<AdminUser>(api.patch(`/admin/users/${userId}`, changes));
+
+export const unlockUser = (userId: number) => call<AdminUser>(api.post(`/admin/users/${userId}/unlock`));
 
 export const issueResetLink = (userId: number) => call<CreatedLink>(api.post(`/admin/users/${userId}/reset-link`));
 
