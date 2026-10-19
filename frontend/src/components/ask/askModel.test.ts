@@ -27,6 +27,25 @@ describe('parseChatResponse', () => {
     expect(parseChatResponse(success("I couldn't find any relevant documents.", [])).kind).toBe('notInMaterial');
   });
 
+  it('trusts the server when it says the answer is not grounded, even if passages came back', () => {
+    // The 2026-10-19 bug: 3 loosely related passages, a "no information" reply,
+    // and a "Grounded in 3 published passages" badge on top of it.
+    const body = success("The published material doesn't cover decay heat.", ['Theory Manual.pdf'], 3);
+    (body.data.info as Record<string, unknown>).grounded = false;
+
+    expect(parseChatResponse(body)).toEqual({
+      kind: 'notInMaterial',
+      text: "The published material doesn't cover decay heat.",
+    });
+  });
+
+  it('keeps a grounded answer when the server says it is grounded', () => {
+    const body = success('Decay heat is…', ['RTM.pdf'], 2);
+    (body.data.info as Record<string, unknown>).grounded = true;
+
+    expect(parseChatResponse(body).kind).toBe('answer');
+  });
+
   it('treats a server-side failure as an error, even inside a "Success" envelope', () => {
     expect(parseChatResponse({ status: 'Failed', message: 'Unable to get chat response' })).toEqual({
       kind: 'error',
