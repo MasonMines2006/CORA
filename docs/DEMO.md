@@ -189,3 +189,32 @@ What to know:
 - Test files end in `.e2e.ts` so `yarn test` (Vitest) never picks them up. Failure traces
   and screenshots land in `frontend/test-results/` (gitignored). A trace can include API
   responses, so don't share one without reading it first.
+
+## 8. Share the demo with a public link (Cloudflare quick tunnel, free)
+
+Use this to let people open your **local** CORA from anywhere, without hosting it. Nothing is
+uploaded: Cloudflare forwards each request to your laptop over an outgoing connection.
+Only port 8080 (the website) is shared. The frontend reaches the backend through `/api` on that
+same address, and Neo4j and Postgres are not reachable through the link.
+
+1. Start the stack (section 2) and check http://localhost:8080 works.
+2. Check `VITE_SKIP_AUTH=false` in `frontend/.env`, and that `DEV_AUTH_BYPASS` is **not** on.
+   The link is public, so sign-in must be real.
+3. Run, from any folder:
+
+   ```bash
+   caffeinate -dims cloudflared tunnel --no-autoupdate --url http://localhost:8080
+   ```
+
+   `caffeinate` keeps the Mac awake while the tunnel runs. After a few seconds the output shows
+   a line like `https://some-random-words.trycloudflare.com`. That's the link to share.
+4. Stop it with **Ctrl+C**. The link stops working at once.
+
+Things to know:
+- The address is **new every time** you start it. Start it shortly before the showcase and
+  put the fresh link on your slide.
+- The laptop must stay **on, awake and online**. Closing the lid takes the site down.
+- It serves the dev build over your Wi-Fi: fine for a demo audience, not for a whole class.
+- Guests are limited to `GUEST_CHAT_HOURLY_LIMIT` questions per hour (default 10) and use the
+  guest model (Groq, free). Signed-in users use OpenAI.
+- Install it once with `brew install cloudflared` if `cloudflared` is missing.
