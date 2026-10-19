@@ -5,8 +5,9 @@ services:
     image: neo4j:5.23
     container_name: neo4j-dev
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      # 127.0.0.1 = reachable from this Mac only, not from others on the same Wi-Fi.
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
     environment:
       - NEO4J_AUTH=neo4j/password
       - NEO4J_PLUGINS=["apoc"]
@@ -60,7 +61,8 @@ services:
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:
-      - "8000:8000"
+      # 127.0.0.1 = reachable from this Mac only, not from others on the same Wi-Fi.
+      - "127.0.0.1:8000:8000"
     networks:
       - net
 
@@ -72,7 +74,8 @@ services:
       - POSTGRES_USER=${POSTGRES_USER-cora}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD-cora}
     ports:
-      - "5432:5432"
+      # 127.0.0.1 = reachable from this Mac only, not from others on the same Wi-Fi.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -92,7 +95,8 @@ services:
       - ./frontend/.env
     container_name: frontend-dev
     ports:
-      - "8080:8080"
+      # 127.0.0.1 = reachable from this Mac only, not from others on the same Wi-Fi.
+      - "127.0.0.1:8080:8080"
     networks:
       - net
 
