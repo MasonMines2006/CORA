@@ -15,6 +15,7 @@ export type ChatFailure = 'error' | 'rateLimited' | 'guestUnavailable';
 interface ChatInfo {
   sources?: unknown;
   error?: unknown;
+  grounded?: unknown;
   nodedetails?: { chunkdetails?: unknown };
 }
 
@@ -42,7 +43,11 @@ export const parseChatResponse = (body: unknown): ChatResult => {
     return { kind: 'error', message: "Couldn't get an answer." };
   }
   const sources = uniqueStrings(info.sources);
-  if (sources.length === 0) {
+  // Retrieval always returns its closest passages, even for a question the course
+  // never covers, so "sources came back" isn't proof. The server sets
+  // info.grounded = false when the model said the material doesn't cover it
+  // (backend/src/chat_grounding.py). Older servers don't send the flag.
+  if (sources.length === 0 || info.grounded === false) {
     return { kind: 'notInMaterial', text: message };
   }
   const chunks = isObject(info.nodedetails) ? info.nodedetails.chunkdetails : undefined;

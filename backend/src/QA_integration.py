@@ -33,6 +33,7 @@ from langchain_community.chat_models import ChatOllama
 # Local imports
 from src.llm import get_llm
 from src.shared.common_fn import load_embedding_model, track_token_usage,get_value_from_env
+from src.chat_grounding import read_grounding
 from src.shared.constants import (
     CHAT_SYSTEM_TEMPLATE, CHAT_TOKEN_CUT_OFF, CHAT_ENTITY_VECTOR_MODE,
     CHAT_GLOBAL_VECTOR_FULLTEXT_MODE, CHAT_SEARCH_KWARG_SCORE_THRESHOLD,CHAT_MODE_CONFIG_MAP, CHAT_DEFAULT_MODE, CHAT_GRAPH_MODE,CHAT_EMBEDDING_FILTER_SCORE_THRESHOLD, CHAT_DOC_SPLIT_SIZE, QUESTION_TRANSFORM_TEMPLATE
@@ -459,7 +460,13 @@ def process_chat_response(messages, history, question, model, graph, document_na
             result = {"sources": list(), "nodedetails": list(), "entities": list()}
             total_tokens = 0
             formatted_docs = ""
-        
+
+        # Did the model answer from the passages, or say the material doesn't cover it?
+        # Strips the [NOT_IN_MATERIAL] marker so it never reaches the screen or the chat history.
+        content, grounded = read_grounding(content)
+        if not docs:
+            grounded = False
+
         ai_response = AIMessage(content=content)
         messages.append(ai_response)
 
@@ -481,6 +488,9 @@ def process_chat_response(messages, history, question, model, graph, document_na
                 "mode": chat_mode_settings["mode"],
                 "entities": result["entities"],
                 "metric_details": metric_details,
+                # False when the published material didn't cover the question
+                # (see src/chat_grounding.py); the Ask screen relies on it.
+                "grounded": grounded,
             },
             
             "user": "chatbot"
