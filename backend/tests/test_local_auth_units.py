@@ -93,6 +93,16 @@ class SessionTokenTests(unittest.TestCase):
 
         self.assertEqual((claims["sub"], claims["uid"], claims["ver"]), ("cora|7", 7, 3))
 
+    def test_each_session_token_has_its_own_id_so_it_can_be_revoked(self):
+        first, _ = tokens.issue_session_token(user_id=7, subject="cora|7", token_version=0, keep_signed_in=False)
+        second, _ = tokens.issue_session_token(user_id=7, subject="cora|7", token_version=0, keep_signed_in=False)
+
+        first_id = tokens.read_session_token(first)["jti"]
+        second_id = tokens.read_session_token(second)["jti"]
+
+        self.assertGreaterEqual(len(first_id), 16)
+        self.assertNotEqual(first_id, second_id)
+
     def test_keep_signed_in_lasts_longer(self):
         _, short = tokens.issue_session_token(user_id=7, subject="cora|7", token_version=0, keep_signed_in=False)
         _, long = tokens.issue_session_token(user_id=7, subject="cora|7", token_version=0, keep_signed_in=True)

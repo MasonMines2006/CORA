@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   issueResetLink: vi.fn(),
   getEnrollment: vi.fn(),
   setEnrollment: vi.fn(),
+  unlockUser: vi.fn(),
 }));
 
 vi.mock('../../API/authApi', async (importOriginal) => {
@@ -125,6 +126,25 @@ describe('UsersAdmin', () => {
     const row = (await screen.findByText('me@school.edu')).closest('tr') as HTMLElement;
     expect(within(row).getByRole('combobox')).toBeDisabled();
     expect(within(row).queryByRole('button', { name: /deactivate/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a locked account and unlocks it', async () => {
+    api.listUsers.mockResolvedValue([ME, { ...ADA, status: 'locked' }]);
+    api.unlockUser.mockResolvedValue({ ...ADA, status: 'active' });
+    renderPage();
+
+    const row = (await screen.findByText('ada@school.edu')).closest('tr') as HTMLElement;
+    expect(within(row).getByText(/locked/i)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: /unlock/i }));
+
+    await vi.waitFor(() => expect(api.unlockUser).toHaveBeenCalledWith(7));
+  });
+
+  it('offers no unlock button for an account that is not locked', async () => {
+    renderPage();
+
+    const row = (await screen.findByText('ada@school.edu')).closest('tr') as HTMLElement;
+    expect(within(row).queryByRole('button', { name: /unlock/i })).not.toBeInTheDocument();
   });
 
   it('turns open enrollment on', async () => {

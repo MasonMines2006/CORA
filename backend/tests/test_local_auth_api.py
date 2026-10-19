@@ -401,6 +401,96 @@ class SecurityReviewFollowUpTests(LocalAuthApiTestCase):
         self.assertEqual(response.status_code, 422)
 
 
+class SecurityReviewRoundTwoTests(LocalAuthApiTestCase):
+    """Second round of fixes from the auth security review."""
+
+    def test_logout_revokes_that_session_token_server_side(self):
+        # A copied token used to stay valid until it expired (up to 14 days).
+        self.make_user("ada")
+        token = self.login(self.email("ada"), GOOD_PASSWORD).json()["token"]
+
+        response = self.client.post("/auth/logout", headers=self.bearer(token))
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.me(token).status_code, 401)
+
+    def test_logout_on_one_device_keeps_other_devices_signed_in(self):
+        self.make_user("ada")
+        laptop = self.login(self.email("ada"), GOOD_PASSWORD).json()["token"]
+        phone = self.login(self.email("ada"), GOOD_PASSWORD).json()["token"]
+
+        self.client.post("/auth/logout", headers=self.bearer(laptop))
+
+        self.assertEqual(self.me(phone).status_code, 200)
+
+    def test_logout_without_a_valid_token_is_harmless(self):
+        self.assertEqual(self.client.post("/auth/logout").status_code, 204)
+        self.assertEqual(self.client.post("/auth/logout", headers=self.bearer("garbage")).status_code, 204)
+
+    def test_logout_with_an_already_dead_token_records_nothing(self):
+        # A token killed by a password change needs no revocation row.
+        self.make_user("ada")
+        old = self.login(self.email("ada"), GOOD_PASSWORD).json()["token"]
+        self.client.post(
+            "/auth/password", json={"current_password": GOOD_PASSWORD, "new_password": OTHER_PASSWORD},
+            headers=self.bearer(old),
+        )
+        with get_pool().connection() as conn:
+            before = conn.execute("SELECT count(*) FROM auth_revoked_tokens").fetchone()[0]
+
+        response = self.client.post("/auth/logout", headers=self.bearer(old))
+
+        with get_pool().connection() as conn:
+            after = conn.execute("SELECT count(*) FROM auth_revoked_tokens").fetchone()[0]
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(after, before)
+
+    def test_logout_still_answers_204_when_rate_limited(self):
+        # Signing out must never fail for the person, even past the budget.
+        with patch.object(router_module, "_login_limiter", SlidingWindowLimiter(max_events=0, window_seconds=60)):
+            response = self.client.post("/auth/logout", headers=self.bearer("anything"))
+
+        self.assertEqual(response.status_code, 204)
+
+    def test_old_failed_logins_stop_counting(self):
+        # Four typos last month plus one today must not lock the account.
+        user = self.make_user("ada")
+        for _ in range(4):
+            self.login(self.email("ada"), OTHER_PASSWORD)
+        with get_pool().connection() as conn:
+            conn.execute(
+                "UPDATE app_users SET last_failed_login = NOW() - INTERVAL '1 day' WHERE id = %s", (user["id"],)
+            )
+            conn.commit()
+
+        self.login(self.email("ada"), OTHER_PASSWORD)
+
+        self.assertEqual(self.login(self.email("ada"), GOOD_PASSWORD).status_code, 200)
+
+    def test_admin_sees_a_locked_account_and_can_unlock_it(self):
+        user = self.make_user("ada")
+        for _ in range(5):
+            self.login(self.email("ada"), OTHER_PASSWORD)
+        users = self.client.get("/admin/users", headers=self.as_admin()).json()["users"]
+        status_before = next(u["status"] for u in users if u["id"] == user["id"])
+
+        unlocked = self.client.post(f"/admin/users/{user['id']}/unlock", headers=self.as_admin())
+
+        self.assertEqual(status_before, "locked")
+        self.assertEqual(unlocked.status_code, 200)
+        self.assertEqual(unlocked.json()["status"], "active")
+        self.assertEqual(self.login(self.email("ada"), GOOD_PASSWORD).status_code, 200)
+
+    def test_students_cannot_unlock_accounts(self):
+        user = self.make_user("ada")
+        self.make_user("bo")
+        token = self.login(self.email("bo"), GOOD_PASSWORD).json()["token"]
+
+        response = self.client.post(f"/admin/users/{user['id']}/unlock", headers=self.bearer(token))
+
+        self.assertEqual(response.status_code, 403)
+
+
 class AdminUserTests(LocalAuthApiTestCase):
     def test_admin_sees_users_with_role_and_status(self):
         self.make_user("ada")
