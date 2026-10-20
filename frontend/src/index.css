@@ -489,8 +489,10 @@ body {
     background: var(--cora-red-600);
     color: #fff;
   }
-  .option[disabled] {
+  /* Locked during feedback (aria-disabled, so it stays focusable): no hover or press effect. */
+  .option[aria-disabled='true'] {
     cursor: default;
+    pointer-events: none;
   }
 
   /* ---------- Progress bits ---------- */

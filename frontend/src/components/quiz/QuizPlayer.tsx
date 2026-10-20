@@ -6,7 +6,8 @@ import Button from '../ui-kit/Button';
 import InlineError from '../ui-kit/InlineError';
 import SegmentBar from '../ui-kit/SegmentBar';
 import FeedbackSheet from './FeedbackSheet';
-import OptionKey, { OptionLook } from './OptionKey';
+import OptionGroup from './OptionGroup';
+import { OptionLook } from './OptionKey';
 import { difficultyNote, keyToAction, QuizState } from './quizModel';
 import { QuizLoadFailed, QuizSkeleton, SignedOut } from './QuizStates';
 import { useQuizSession } from './useQuizSession';
@@ -197,19 +198,16 @@ const QuizPlayer = ({ conceptId, onClose, onAsk, onGuide, onLoaded, onFinished, 
             >
               {question.question}
             </h1>
-            <div className='mt-7 space-y-3' role='radiogroup' aria-labelledby='question'>
-              {question.options.map((option, index) => (
-                <OptionKey
-                  key={`${question.id}-${index}`}
-                  index={index}
-                  text={option}
-                  isSelected={selected === index}
-                  look={lookFor(index)}
-                  disabled={state.phase !== 'answering'}
-                  onSelect={() => dispatch({ type: 'select', option: index })}
-                />
-              ))}
-            </div>
+            <OptionGroup
+              className='mt-7 space-y-3'
+              labelledBy='question'
+              idPrefix={question.id}
+              options={question.options}
+              selected={selected}
+              isLocked={state.phase !== 'answering'}
+              lookFor={lookFor}
+              onSelect={(index) => dispatch({ type: 'select', option: index })}
+            />
             <p className='mt-5 text-[13px] text-slate-500'>
               Written from <span className='tabular'>{quiz.sources.length}</span> published document
               {quiz.sources.length === 1 ? '' : 's'} · <kbd className='kbd'>1</kbd>–

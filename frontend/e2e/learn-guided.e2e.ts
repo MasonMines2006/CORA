@@ -58,7 +58,12 @@ test('Path → Lesson → Quiz → Results', async ({ page }) => {
   await page.getByRole('radio', { name: MOCK_QUIZ[0].options[0] }).click(); // right
   await page.getByRole('button', { name: 'Next question' }).click();
   await expect(page.getByRole('heading', { level: 1, name: MOCK_QUIZ[1].question })).toBeVisible();
-  await page.getByRole('radio', { name: MOCK_QUIZ[1].options[0] }).click(); // wrong
+  // Choose by keyboard: arrow keys move through the options and choose as they go.
+  await page.getByRole('radio', { name: MOCK_QUIZ[1].options[1] }).click();
+  await page.keyboard.press('ArrowUp');
+  const wrongOption = page.getByRole('radio', { name: MOCK_QUIZ[1].options[0] }); // wrong
+  await expect(wrongOption).toBeFocused();
+  await expect(wrongOption).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: 'Check answers' }).click();
 
   // The app sends the learner's choices, in order.

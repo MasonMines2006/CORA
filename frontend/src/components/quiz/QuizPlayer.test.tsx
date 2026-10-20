@@ -83,7 +83,7 @@ describe('QuizPlayer', () => {
 
     expect(await screen.findByText('Correct.')).toBeInTheDocument();
     expect(gradeLearningQuiz).toHaveBeenCalledWith('q-1', [1, 0]);
-    expect(screen.getByRole('radio', { name: /−80 s.*correct answer/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /−80 s.*correct answer/ })).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('Not quite. It is “λeff”.')).toBeInTheDocument();

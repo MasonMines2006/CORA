@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { QuickCheck as QuickCheckData } from '../../API/Index';
-import OptionKey, { OptionLook } from '../quiz/OptionKey';
+import OptionGroup from '../quiz/OptionGroup';
+import { OptionLook } from '../quiz/OptionKey';
 import Button from '../ui-kit/Button';
 
 /**
@@ -28,19 +29,16 @@ const QuickCheck = ({ check }: { check: QuickCheckData }) => {
       <p id='check-q' className='mt-1 font-semibold'>
         {check.question}
       </p>
-      <div className='mt-3 space-y-2' role='radiogroup' aria-labelledby='check-q'>
-        {check.options.map((option, index) => (
-          <OptionKey
-            key={option}
-            index={index}
-            text={option}
-            isSelected={choice === index}
-            look={lookFor(index)}
-            disabled={isRevealed}
-            onSelect={() => setChoice(index)}
-          />
-        ))}
-      </div>
+      <OptionGroup
+        className='mt-3 space-y-2'
+        labelledBy='check-q'
+        idPrefix='check'
+        options={check.options}
+        selected={choice}
+        isLocked={isRevealed}
+        lookFor={lookFor}
+        onSelect={setChoice}
+      />
       {isRevealed ? (
         <p className='mt-3 text-[14.5px] text-slate-700' aria-live='polite'>
           <strong className={isCorrect ? 'text-emerald-700' : 'text-red-700'}>
