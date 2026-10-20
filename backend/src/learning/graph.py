@@ -9,6 +9,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from src.learning.models import Concept, CourseStats
+from src.learning.symbol_font import restore_symbol_font
 from src.shared.common_fn import get_value_from_env
 from src.shared.published_corpus import published_document
 
@@ -326,8 +327,10 @@ def get_source_context(graph: Neo4jGraph, concept_id: str, limit: int = 8) -> tu
     rows = [by_text[text] for text in ordered_text][:limit]
 
     usable = [row for row in rows if str(row.get("text", "")).strip()]
+    # Restore Symbol-font Greek (e.g. U+F072 -> ρ) so the LLM can quote it.
+    # This runs before hashing, so lessons cached from the garbled text are not reused.
     context = "\n\n".join(
-        f"SOURCE: {row['source']}\n{str(row['text']).strip()}" for row in usable
+        f"SOURCE: {row['source']}\n{restore_symbol_font(str(row['text']).strip())}" for row in usable
     )
     sources = list(dict.fromkeys(str(row["source"]) for row in usable))
     source_versions = "\n".join(
