@@ -9,7 +9,7 @@ into a lesson as an invisible control character, and the student saw "Reactivity
 
 import unittest
 
-from src.learning.graph import get_source_context
+from src.learning.graph import get_source_context, get_source_passages
 from src.learning.symbol_font import restore_symbol_font
 
 
@@ -53,6 +53,23 @@ class SourceContextSymbolFontTests(unittest.TestCase):
 
         self.assertIn("(i.e. ρnet= +100 pcm)", context)
         self.assertNotIn("", context)
+
+
+class SourcePassagesSymbolFontTests(unittest.TestCase):
+    def test_sources_drawer_shows_rho_not_private_use_code_point(self):
+        # The sources drawer shows passage text as-is, so it needs the same repair.
+        graph = FakeGraph(
+            [
+                {
+                    "text": "an initially critical state (i.e. \uf072net= +100 pcm)",
+                    "source": "Lab#2 - Reactor Startup Lab.pdf",
+                }
+            ]
+        )
+
+        passages = get_source_passages(graph, "Reactivity")
+
+        self.assertEqual(passages[0]["text"], "an initially critical state (i.e. ρnet= +100 pcm)")
 
 
 if __name__ == "__main__":

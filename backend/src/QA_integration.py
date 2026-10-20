@@ -21,6 +21,7 @@ from langchain_core.messages import HumanMessage, AIMessage
 from langchain_community.chat_message_histories import ChatMessageHistory 
 from langchain_core.callbacks import StdOutCallbackHandler, BaseCallbackHandler
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
+from src.learning.symbol_font import restore_symbol_font
 # LangChain chat models
 from langchain_openai import ChatOpenAI, AzureChatOpenAI
 from langchain_google_vertexai import ChatVertexAI
@@ -218,10 +219,11 @@ def format_documents(documents, model,chat_mode_settings):
                 new_entries = [entry for entry in doc.metadata["communitydetails"] if entry['id'] not in existing_ids]
                 global_communities.extend(new_entries)
 
+            # Restore Symbol-font Greek (U+F072 -> ρ) so the chat LLM can read and quote it.
             formatted_doc = (
                 "Document start\n"
                 f"This Document belongs to the source {source}\n"
-                f"Content: {doc.page_content}\n"
+                f"Content: {restore_symbol_font(doc.page_content)}\n"
                 "Document end\n"
             )
             formatted_docs.append(formatted_doc)

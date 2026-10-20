@@ -361,7 +361,8 @@ def get_source_passages(graph: Neo4jGraph, concept_id: str, limit: int = 12) -> 
     )
     passages = []
     for row in rows:
-        text = str(row.get("text", "")).strip()
+        # The sources drawer shows this text verbatim, so restore Symbol-font Greek here too.
+        text = restore_symbol_font(str(row.get("text", "")).strip())
         if text:
             passages.append(
                 {
