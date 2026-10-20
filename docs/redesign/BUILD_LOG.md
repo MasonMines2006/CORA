@@ -89,12 +89,15 @@ Final results: `yarn test` 29 files / 194 tests green; `yarn build` passes; esli
 
 ## Known issues (not fixed)
 
-- **Quiz options are `role=radio` buttons, not a roving radio group.** Each option is a Tab stop, and arrow keys do nothing (1 to 4 work). During feedback the options are `disabled`. Better: native radios, or a roving tabindex with `aria-disabled`.
-- **The mobile menu and the phone source sheet don't trap Tab.** Focus moves in, Escape works and focus comes back, but Tab can reach the page behind. Fix: set `inert` on the main content while they are open.
 - **The course graph re-lays out after a lesson or quiz.** Focus views render outside AppShell, so the hidden-but-mounted `StudentExplore` unmounts. Fix: render focus views as an overlay, or hide the shell instead of returning early.
 - **Sign in with `VITE_SKIP_AUTH=true`** calls `useSession().signIn()`, which calls Auth0 with no provider and throws in the console. The Landing avoids this by opening `/student`; the student shell button doesn't. This will be resolved by the in-house auth `session.ts`.
 - **Results are memory-only.** A refresh on `?view=results` shows an explanation and a link to Progress.
 - **Graph explorer restyle** was cut, as planned. `StudentExplore` is reachable from "Course graph" and still uses its older look.
+
+## Fixed after the build (2026-10-19)
+
+- **Quiz options are now a roving radio group** (`quiz/OptionGroup.tsx`, used by Quiz and the lesson's Quick check). The group is one Tab stop; arrow keys move and choose, wrapping at the ends; Home/End jump. During feedback the options use `aria-disabled` instead of `disabled`, so they stay focusable and keyboard users can still hear "(correct answer)".
+- **The mobile menu and the phone source sheet now keep Tab inside** (`shell/useInertOutside.ts`). While they are open, everything else on the page is `inert`. On desktop the source panel sits beside the chat, so it is not modal and nothing is made inert. `e2e/shell-menu.e2e.ts` checks this in a real browser, because jsdom doesn't enforce `inert`.
 
 ## Where to resume
 

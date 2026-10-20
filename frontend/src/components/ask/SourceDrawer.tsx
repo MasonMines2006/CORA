@@ -3,6 +3,8 @@ import { HiOutlineXMark } from 'react-icons/hi2';
 import { getLearningSources, LearningSourcePassage } from '../../API/Index';
 import { unitTitle } from '../path/pathModel';
 import { useDialogFocus } from '../shell/useDialogFocus';
+import { useInertOutside } from '../shell/useInertOutside';
+import { BELOW_LG, useMediaQuery } from '../shell/useMediaQuery';
 import CitationChip from '../ui-kit/CitationChip';
 import Skeleton from '../ui-kit/Skeleton';
 
@@ -70,14 +72,23 @@ const PassageQuote = ({
 /**
  * The receipt, opened: a side panel on desktop, a bottom sheet on phones (DESIGN.md 5.4).
  * Focus moves to the close button, Escape closes, focus returns to the chip or card.
+ * On phones the sheet covers the chat, so it is a modal dialog and the page behind it is inert.
+ * On desktop it is a side panel next to the chat, which stays usable.
  */
 const SourceDrawer = ({ sources, index, passageCount, concept, onSelect, onClose }: SourceDrawerProps) => {
   const closeButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const isSheet = useMediaQuery(BELOW_LG);
+  // Order matters: see useInertOutside.
+  useInertOutside(isSheet, panel);
   useDialogFocus(true, onClose, closeButton);
   const passages = useConceptPassages(concept?.id);
   const source = sources[index];
   return (
     <aside
+      ref={panel}
+      role={isSheet ? 'dialog' : undefined}
+      aria-modal={isSheet ? true : undefined}
       aria-labelledby='source-h'
       className='fixed inset-x-0 bottom-0 z-40 max-h-[70vh] overflow-y-auto rounded-t-[24px] border-t border-red-100 bg-white p-5 shadow-[0_-12px_40px_-12px_rgba(15,23,42,.25)] lg:static lg:z-auto lg:max-h-none lg:w-[380px] lg:flex-none lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none'
     >

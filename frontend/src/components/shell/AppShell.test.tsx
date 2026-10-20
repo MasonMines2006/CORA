@@ -61,6 +61,32 @@ describe('AppShell', () => {
     expect(menuButton).toHaveFocus();
   });
 
+  it('makes the page behind the open menu inert, so Tab cannot leave the menu', () => {
+    // The menu only exists below 1024px, so pretend to be a phone.
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(screen.getByText('Page body').closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Menu' }).closest('[inert]')).toBeNull();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByText('Page body').closest('[inert]')).toBeNull();
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it('leaves the page usable on a wide screen, where the menu is hidden', () => {
+    // jsdom has no matchMedia, which useMediaQuery treats as "not a phone".
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(screen.getByText('Page body').closest('[inert]')).toBeNull();
+  });
+
   it('closes the mobile menu after picking a destination', () => {
     const props = renderShell();
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
