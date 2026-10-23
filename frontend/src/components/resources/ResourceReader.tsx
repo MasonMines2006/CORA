@@ -13,7 +13,8 @@ interface ResourceReaderProps {
   fileName: string;
   /** True when the server has the original file (the real PDF), so the reader can show it. */
   hasFile: boolean;
-  onBack: () => void;
+  /** Shows "All resources". Left out in the source popup, which has its own Close button. */
+  onBack?: () => void;
 }
 
 /** Which way the reader is showing the document: the real PDF, or our extracted passages. */
@@ -120,10 +121,12 @@ const ResourceReader = ({ fileName, hasFile, onBack }: ResourceReaderProps) => {
 
   return (
     <section aria-labelledby='resource-reader-title' className='min-w-0'>
-      <Button variant='ghost' size='sm' onClick={onBack} className='-ml-2'>
-        <HiOutlineArrowLeft aria-hidden='true' />
-        All resources
-      </Button>
+      {onBack && (
+        <Button variant='ghost' size='sm' onClick={onBack} className='-ml-2'>
+          <HiOutlineArrowLeft aria-hidden='true' />
+          All resources
+        </Button>
+      )}
       <h2
         id='resource-reader-title'
         title={fileName}

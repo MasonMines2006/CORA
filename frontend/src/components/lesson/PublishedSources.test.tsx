@@ -7,7 +7,12 @@ import PublishedSources from './PublishedSources';
 // The source panels link to the Resources page, so every render needs a router.
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
-vi.mock('../../API/Index', () => ({ getLearningSources: vi.fn() }));
+// The PDF popup's reader loads the file and its passages; these never resolve, so it just shows loading.
+vi.mock('../../API/Index', () => ({
+  getLearningSources: vi.fn(),
+  getResourceFile: vi.fn(() => new Promise(() => {})),
+  getResourcePassages: vi.fn(() => new Promise(() => {})),
+}));
 const data = {
   concept: { id: 'reactor', name: 'Reactor', chunk_count: 2, connectivity: 1, document_count: 2, sources: [] },
   passages: [
@@ -30,11 +35,9 @@ describe('PublishedSources', () => {
     expect(screen.queryByText('Published B passage')).not.toBeInTheDocument();
     open('B.pdf');
     expect(await screen.findByText('Published B passage')).toBeInTheDocument();
-    // The original file is one tap away, on the Resources page.
-    expect(screen.getByRole('link', { name: 'Open the original PDF' })).toHaveAttribute(
-      'href',
-      '/student?view=resources&doc=B.pdf'
-    );
+    // The original file opens in a popup over the lesson.
+    fireEvent.click(screen.getByRole('button', { name: 'Open the original PDF' }));
+    expect(screen.getByRole('dialog', { name: 'Original document: B.pdf' })).toBeInTheDocument();
     expect(screen.queryByText('Published A passage')).not.toBeInTheDocument();
   });
 

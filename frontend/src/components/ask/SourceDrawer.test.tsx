@@ -1,12 +1,17 @@
 import { MemoryRouter } from 'react-router-dom';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SourceDrawer from './SourceDrawer';
 
 // The source panels link to the Resources page, so every render needs a router.
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
-vi.mock('../../API/Index', () => ({ getLearningSources: vi.fn() }));
+// The PDF popup's reader loads the file and its passages; these never resolve, so it just shows loading.
+vi.mock('../../API/Index', () => ({
+  getLearningSources: vi.fn(),
+  getResourceFile: vi.fn(() => new Promise(() => {})),
+  getResourcePassages: vi.fn(() => new Promise(() => {})),
+}));
 
 /** Pretend the screen is a phone (below Tailwind's lg breakpoint) or a desktop. */
 const setPhoneWidth = (isPhone: boolean) => {
@@ -43,10 +48,10 @@ describe('SourceDrawer', () => {
     setPhoneWidth(false);
     renderDrawer();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the original PDF' })).toHaveAttribute(
-      'href',
-      '/student?view=resources&doc=RTM.pdf'
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open the original PDF' }));
+    expect(screen.getByRole('dialog', { name: 'Original document: RTM.pdf' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close document' }));
+    expect(screen.queryByRole('dialog', { name: 'Original document: RTM.pdf' })).not.toBeInTheDocument();
     expect(screen.getByText('Chat thread')).not.toHaveAttribute('inert');
   });
 });
