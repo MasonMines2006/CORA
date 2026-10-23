@@ -21,7 +21,8 @@ export type StudentView =
   | 'review'
   | 'progress'
   | 'graph'
-  | 'resources';
+  | 'resources'
+  | 'profile';
 
 const VIEWS: readonly StudentView[] = [
   'path',
@@ -33,6 +34,7 @@ const VIEWS: readonly StudentView[] = [
   'progress',
   'graph',
   'resources',
+  'profile',
 ];
 
 /** Lessons, quizzes and results take the whole screen: no sidebar, no tab bar. */

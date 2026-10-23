@@ -9,6 +9,7 @@ import AppShell from '../shell/AppShell';
 import { ShellAccount } from '../shell/account';
 import { SessionSummary } from '../shell/types';
 import PathView from '../path/PathView';
+import ProfileView from '../profile/ProfileView';
 import ProgressView from '../progress/ProgressView';
 import ResourcesView from '../resources/ResourcesView';
 import { useDashboard } from '../path/useDashboard';
@@ -105,6 +106,7 @@ const StudentLayout = () => {
     isAuthenticated: session.isAuthenticated,
     name: session.user?.name,
     email: session.user?.email,
+    role: session.user?.role,
     onSignIn: () => session.signIn('/student'),
     onSignOut: signOut,
   };
@@ -221,8 +223,16 @@ const StudentLayout = () => {
       )}
 
       {location.view === 'progress' && (
-        <ProgressView dashboard={dashboard} onRetry={reloadDashboard} account={account} onQuiz={modes.onQuiz} />
+        <ProgressView
+          dashboard={dashboard}
+          onRetry={reloadDashboard}
+          account={account}
+          onQuiz={modes.onQuiz}
+          onProfile={() => goToView('profile')}
+        />
       )}
+
+      {location.view === 'profile' && <ProfileView account={account} onProgress={() => goToView('progress')} />}
 
       {location.view === 'resources' && (
         <ResourcesView

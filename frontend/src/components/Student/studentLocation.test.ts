@@ -9,9 +9,24 @@ describe('parseLocation', () => {
   });
 
   it('reads every view in the redesign', () => {
-    for (const view of ['path', 'ask', 'lesson', 'quiz', 'results', 'review', 'progress', 'graph', 'resources']) {
+    for (const view of [
+      'path',
+      'ask',
+      'lesson',
+      'quiz',
+      'results',
+      'review',
+      'progress',
+      'graph',
+      'resources',
+      'profile',
+    ]) {
       expect(parse(`view=${view}`).view).toBe(view);
     }
+  });
+
+  it('drops a concept from the profile link, since the profile is about you', () => {
+    expect(toSearchParams({ view: 'profile', conceptId: 'Keff' }).toString()).toBe('view=profile');
   });
 
   it('reads a lesson for a concept, at a step', () => {

@@ -59,6 +59,42 @@ describe('AppShell', () => {
     expect(onSignIn).toHaveBeenCalled();
   });
 
+  it('opens your profile from the name in the account card', () => {
+    const props = renderShell();
+    fireEvent.click(screen.getAllByRole('button', { name: /your profile/i })[0]);
+    expect(props.onNavigate).toHaveBeenCalledWith('profile');
+  });
+
+  it('keeps the separate sign-out button working', () => {
+    const onSignOut = vi.fn();
+    renderShell({ account: { ...account, onSignOut } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]);
+    expect(onSignOut).toHaveBeenCalled();
+  });
+
+  it('lets a guest open the profile too, where they can sign in', () => {
+    const props = renderShell({ account: { isAuthenticated: false, onSignIn: vi.fn(), onSignOut: vi.fn() } });
+    fireEvent.click(screen.getAllByRole('button', { name: /your profile/i })[0]);
+    expect(props.onNavigate).toHaveBeenCalledWith('profile');
+  });
+
+  it('closes the mobile menu after opening the profile', () => {
+    const props = renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /your profile/i }));
+    expect(props.onNavigate).toHaveBeenCalledWith('profile');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not add the profile to the phone tab bar', () => {
+    renderShell();
+    // Two "Primary" navs render: the sidebar's, then the phone tab bar (the last one).
+    const navs = screen.getAllByRole('navigation', { name: 'Primary' });
+    const tabBar = navs[navs.length - 1];
+    expect(within(tabBar).getAllByRole('button')).toHaveLength(4);
+    expect(within(tabBar).queryByRole('button', { name: /profile/i })).not.toBeInTheDocument();
+  });
+
   it('opens the mobile menu, closes it with Escape, and hands focus back', () => {
     renderShell();
     const menuButton = screen.getByRole('button', { name: 'Open menu' });

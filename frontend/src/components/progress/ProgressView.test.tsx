@@ -32,10 +32,24 @@ describe('ProgressView', () => {
   it('shows a skeleton while loading and Retry on failure', () => {
     const onRetry = vi.fn();
     const { rerender } = render(
-      <ProgressView dashboard={{ status: 'loading' }} onRetry={onRetry} account={account} onQuiz={vi.fn()} />
+      <ProgressView
+        dashboard={{ status: 'loading' }}
+        onRetry={onRetry}
+        account={account}
+        onQuiz={vi.fn()}
+        onProfile={vi.fn()}
+      />
     );
     expect(screen.getByLabelText('Loading your progress')).toBeInTheDocument();
-    rerender(<ProgressView dashboard={{ status: 'error' }} onRetry={onRetry} account={account} onQuiz={vi.fn()} />);
+    rerender(
+      <ProgressView
+        dashboard={{ status: 'error' }}
+        onRetry={onRetry}
+        account={account}
+        onQuiz={vi.fn()}
+        onProfile={vi.fn()}
+      />
+    );
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(onRetry).toHaveBeenCalled();
   });
@@ -47,6 +61,7 @@ describe('ProgressView', () => {
         onRetry={vi.fn()}
         account={account}
         onQuiz={vi.fn()}
+        onProfile={vi.fn()}
       />
     );
     const summary = screen.getByRole('region', { name: 'Summary' });
@@ -62,6 +77,7 @@ describe('ProgressView', () => {
         onRetry={vi.fn()}
         account={account}
         onQuiz={onQuiz}
+        onProfile={vi.fn()}
       />
     );
     expect(screen.getAllByText('of the 2 most-connected concepts')).toHaveLength(2);
@@ -71,6 +87,21 @@ describe('ProgressView', () => {
     expect(screen.getByRole('img', { name: '1 of 2 mastered, 1 in progress' })).toBeInTheDocument();
   });
 
+  it('opens the profile from the Account button', () => {
+    const onProfile = vi.fn();
+    render(
+      <ProgressView
+        dashboard={{ status: 'loading' }}
+        onRetry={vi.fn()}
+        account={account}
+        onQuiz={vi.fn()}
+        onProfile={onProfile}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+    expect(onProfile).toHaveBeenCalled();
+  });
+
   it('signs out from the account card', () => {
     render(
       <ProgressView
@@ -78,6 +109,7 @@ describe('ProgressView', () => {
         onRetry={vi.fn()}
         account={account}
         onQuiz={vi.fn()}
+        onProfile={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));

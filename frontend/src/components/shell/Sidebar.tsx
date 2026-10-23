@@ -35,19 +35,31 @@ const Logo = ({ onClick }: { onClick: () => void }) => (
   </button>
 );
 
-const AccountCard = ({ account }: { account: ShellAccount }) => (
-  <div className='flex items-center gap-3 px-2 py-2'>
-    <span className='grid h-9 w-9 flex-none place-items-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-700'>
-      {account.isAuthenticated ? initialsFor(account.name, account.email) : 'G'}
-    </span>
-    <span className='min-w-0 flex-1'>
-      <span className='block truncate text-[13px] font-semibold'>
-        {account.isAuthenticated ? account.name || account.email || 'Signed in' : 'Guest'}
+/**
+ * Your name and avatar at the bottom of the sidebar. The name is a button that
+ * opens your profile; sign-out (or sign-in, for a guest) stays its own button
+ * beside it, so it is never one accidental click away from the profile.
+ */
+const AccountCard = ({ account, onOpenProfile }: { account: ShellAccount; onOpenProfile: () => void }) => (
+  <div className='flex items-center gap-1'>
+    <button
+      type='button'
+      onClick={onOpenProfile}
+      aria-label='Your profile'
+      className='flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-[12px] px-2 py-2 text-left hover:bg-slate-50'
+    >
+      <span className='grid h-9 w-9 flex-none place-items-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-700'>
+        {account.isAuthenticated ? initialsFor(account.name, account.email) : 'G'}
       </span>
-      {!account.isAuthenticated && (
-        <span className='block text-[12px] text-slate-500'>Progress stays on this device</span>
-      )}
-    </span>
+      <span className='min-w-0 flex-1'>
+        <span className='block truncate text-[13px] font-semibold'>
+          {account.isAuthenticated ? account.name || account.email || 'Signed in' : 'Guest'}
+        </span>
+        {!account.isAuthenticated && (
+          <span className='block text-[12px] text-slate-500'>Progress stays on this device</span>
+        )}
+      </span>
+    </button>
     {account.isAuthenticated ? (
       <Button variant='ghost' size='sm' onClick={account.onSignOut} aria-label='Sign out'>
         <HiOutlineArrowRightOnRectangle aria-hidden='true' />
@@ -118,7 +130,8 @@ const Sidebar = (props: SidebarProps) => {
         <SessionList sessions={props.sessions} activeId={props.activeSessionId} onOpen={props.onOpenSession} />
       </div>
       <div className='flex-none border-t border-red-100 p-3'>
-        <AccountCard account={props.account} />
+        {/* onNavigate (not a separate callback) so the phone menu closes on its own, like every other item. */}
+        <AccountCard account={props.account} onOpenProfile={() => onNavigate('profile')} />
       </div>
     </div>
   );

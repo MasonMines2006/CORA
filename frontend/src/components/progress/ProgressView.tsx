@@ -2,6 +2,7 @@ import { HiOutlineCog6Tooth } from 'react-icons/hi2';
 import { LearningDashboard } from '../../API/Index';
 import { initialsFor, ShellAccount } from '../shell/account';
 import { Loadable } from '../path/useDashboard';
+import Button from '../ui-kit/Button';
 import InlineError from '../ui-kit/InlineError';
 import Skeleton from '../ui-kit/Skeleton';
 import { AccountCard, NeedsWork, StatStrip, UnitMastery } from './ProgressSections';
@@ -12,6 +13,8 @@ interface ProgressViewProps {
   onRetry: () => void;
   account: ShellAccount;
   onQuiz: (conceptId: string) => void;
+  /** Opens the profile page, where account details and settings live. */
+  onProfile: () => void;
 }
 
 const ProgressSkeleton = () => (
@@ -26,7 +29,7 @@ const ProgressSkeleton = () => (
 );
 
 /** Progress and profile (DESIGN.md 5.8), built only from what the dashboard really knows. */
-const ProgressView = ({ dashboard, onRetry, account, onQuiz }: ProgressViewProps) => {
+const ProgressView = ({ dashboard, onRetry, account, onQuiz, onProfile }: ProgressViewProps) => {
   const name = account.isAuthenticated ? account.name || account.email || 'Signed in' : 'Guest';
   return (
     <div className='mx-auto max-w-[1040px] px-4 pb-10 pt-6 sm:px-8 lg:pt-10'>
@@ -41,10 +44,11 @@ const ProgressView = ({ dashboard, onRetry, account, onQuiz }: ProgressViewProps
           <h1 className='truncate font-display text-[28px] font-bold tracking-tight'>{name}</h1>
           <p className='truncate text-[14px] text-slate-500'>{account.email ?? 'Not signed in'}</p>
         </div>
-        <a href='#account' className='btn btn-secondary btn-sm'>
+        {/* Same destination as the name in the sidebar, so "your account" is one place. */}
+        <Button variant='secondary' size='sm' onClick={onProfile}>
           <HiOutlineCog6Tooth aria-hidden='true' />
           Account
-        </a>
+        </Button>
       </div>
       {dashboard.status === 'loading' && <ProgressSkeleton />}
       {dashboard.status === 'error' && (
