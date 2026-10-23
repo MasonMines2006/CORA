@@ -46,6 +46,12 @@ describe('AdminMaterials', () => {
     await waitFor(() => expect(setMaterialPublished).toHaveBeenCalledWith('New topic.pdf', true));
   });
 
+  it('links to the Users page, where open enrollment and invites live', async () => {
+    renderPage();
+    expect(await screen.findByText('New topic.pdf')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/admin/users');
+  });
+
   it('disables publication when extraction found no usable passages', async () => {
     vi.mocked(previewMaterial).mockResolvedValue({ ...draft, passage_count: 0, passages: [] });
     renderPage();

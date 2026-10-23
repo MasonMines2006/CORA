@@ -24,6 +24,7 @@ import {
 } from '../../API/authApi';
 import { useSession } from '../../context/session';
 import { ROLE_NAMES } from '../Auth/JoinPage';
+import AdminNav from '../Admin/AdminNav';
 import CopyField from './CopyField';
 import InvitePanel from './InvitePanel';
 import UsersTable from './UsersTable';
@@ -88,23 +89,7 @@ const UsersAdmin: React.FC = () => {
 
   return (
     <div className='min-h-screen bg-slate-50 font-body text-slate-900'>
-      <header className='border-b border-slate-200 bg-white'>
-        <nav
-          className='mx-auto flex max-w-5xl items-center gap-6 px-6 py-4 text-[14px] font-semibold'
-          aria-label='Admin'
-        >
-          <span className='font-display text-[19px] font-bold'>cora admin</span>
-          <Link to='/admin' className='text-slate-500 hover:text-slate-900'>
-            Materials
-          </Link>
-          <span aria-current='page' className='text-red-700'>
-            Users
-          </span>
-          <Link to='/student' className='ml-auto text-slate-500 hover:text-slate-900'>
-            View as student
-          </Link>
-        </nav>
-      </header>
+      <AdminNav current='users' />
       <main id='main' className='mx-auto max-w-5xl space-y-6 px-6 py-8'>
         <div className='flex flex-wrap items-center justify-between gap-4'>
           <h1 className='font-display text-[30px] font-bold tracking-tight'>Users</h1>

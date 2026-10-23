@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import AdminNav from './AdminNav';
 import { listMaterials, Material, MaterialPreview, previewMaterial, setMaterialPublished } from '../../API/Materials';
 
 const messageFromError = (error: unknown): string =>
@@ -71,8 +72,9 @@ const AdminMaterials = () => {
   };
 
   return (
-    <main className='min-h-screen bg-stone-50 px-6 py-10 text-slate-900'>
-      <div className='mx-auto max-w-6xl'>
+    <div className='min-h-screen bg-stone-50 text-slate-900'>
+      <AdminNav current='materials' />
+      <main id='main' className='mx-auto max-w-6xl px-6 py-10'>
         <header className='mb-8 flex flex-wrap items-center justify-between gap-4'>
           <div>
             <p className='text-xs font-semibold uppercase tracking-wider text-red-600'>CORA administration</p>
@@ -179,8 +181,8 @@ const AdminMaterials = () => {
             )}
           </section>
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 };
 
