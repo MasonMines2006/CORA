@@ -10,6 +10,7 @@ import Home from './Home';
 import Landing from './components/Landing/Landing';
 import StudentApp from './components/Student/StudentApp';
 import AdminMaterials from './components/Admin/AdminMaterials';
+import TutorSettingsAdmin from './components/admin-tutor/TutorSettingsAdmin';
 import { SKIP_AUTH } from './utils/Constants.ts';
 
 const App = () => {
@@ -28,6 +29,10 @@ const App = () => {
       <Route
         path='/admin/enrollment'
         element={SKIP_AUTH ? <EnrollmentAdmin /> : <AuthenticationGuard component={EnrollmentAdmin} />}
+      />
+      <Route
+        path='/admin/tutor'
+        element={SKIP_AUTH ? <TutorSettingsAdmin /> : <AuthenticationGuard component={TutorSettingsAdmin} />}
       />
       {/* In-house sign-in (backend/src/local_auth). */}
       <Route path='/signin' element={<SignInPage />} />

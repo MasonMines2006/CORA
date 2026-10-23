@@ -58,6 +58,8 @@ from src.local_auth.tokens import jwt_secret
 from src.learning import router as learning_router
 from src.learning.review_router import router as review_router
 from src.learning.review_store import ensure_review_tables
+from src.learning.tutor_settings import ensure_tutor_settings_table
+from src.learning.tutor_settings_router import router as tutor_settings_router
 from src.publication import router as publication_router
 from src import dev_auth
 from src.chat_sessions import clean_client_session_id, owned_session_id
@@ -141,6 +143,7 @@ app.include_router(review_router)
 app.include_router(publication_router)
 app.include_router(auth_router)
 app.include_router(admin_users_router)
+app.include_router(tutor_settings_router)
 
 
 @app.on_event("startup")
@@ -152,6 +155,7 @@ def _init_user_store():
     ensure_auth_tables()  # app_users plus the sign-in columns and tables
     ensure_learning_tables()
     ensure_review_tables()
+    ensure_tutor_settings_table()
     # Logs a loud warning if the local-dev login shortcut is switched on.
     dev_auth.log_startup_status()
 

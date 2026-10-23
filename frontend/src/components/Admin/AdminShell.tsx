@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { IconType } from 'react-icons';
 import {
   HiOutlineChatBubbleOvalLeft,
+  HiOutlineAdjustmentsHorizontal,
   HiOutlineCloudArrowUp,
   HiOutlineDocumentCheck,
   HiOutlineMap,
@@ -13,7 +14,7 @@ import { Link } from 'react-router-dom';
 import CoraMark from '../ui-kit/CoraMark';
 
 /** Admin destinations that live inside this shell. The others open elsewhere. */
-export type AdminPage = 'materials' | 'enrollment' | 'people';
+export type AdminPage = 'materials' | 'lessons' | 'tutor' | 'enrollment' | 'people';
 
 type NavItem = {
   label: string;
@@ -42,6 +43,18 @@ const SECTIONS: NavSection[] = [
         hint: 'Upload files · opens the Neo4j tool',
         to: '/app',
         icon: HiOutlineCloudArrowUp,
+      },
+    ],
+  },
+  {
+    heading: 'Teaching',
+    items: [
+      {
+        label: 'Tutor settings',
+        hint: 'Ask, lesson and quiz instructions',
+        to: '/admin/tutor',
+        icon: HiOutlineAdjustmentsHorizontal,
+        page: 'tutor',
       },
     ],
   },

@@ -204,9 +204,17 @@ def list_mastery(learner_id: str) -> dict[str, dict]:
 def _learning_cache_hash(content_type: str, source_hash: str) -> str:
     # A teaching-prompt revision needs fresh lessons/quizzes even when the source
     # text is unchanged. Keep existing flashcard ids and caches intact.
-    if content_type in ("lesson", "quiz"):
-        return f"concept-first-v2:{source_hash}"
-    return source_hash
+    if content_type not in ("lesson", "quiz"):
+        return source_hash
+    key = f"concept-first-v2:{source_hash}"
+    # An admin's edit on the Tutor settings page is a prompt revision too, so it
+    # adds a tag of the edited lesson/quiz instructions. With nothing edited the
+    # tag is "" and the key is exactly what it was before that page existed.
+    # Imported here, not at the top: tutor_settings imports this module.
+    from src.learning.tutor_settings import content_settings_tag
+
+    tag = content_settings_tag(content_type)
+    return f"{key}:{tag}" if tag else key
 
 
 def get_cached_learning_content(

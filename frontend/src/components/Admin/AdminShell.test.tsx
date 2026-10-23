@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import AdminShell from './AdminShell';
+import AdminShell, { AdminPage } from './AdminShell';
 
-const renderShell = (current: 'materials' | 'enrollment' | 'people') =>
+const renderShell = (current: AdminPage) =>
   render(
     <MemoryRouter>
       <AdminShell current={current}>
@@ -20,6 +20,7 @@ describe('AdminShell', () => {
     const expected: [string, string][] = [
       ['Materials', '/admin'],
       ['Graph builder \\(advanced\\)', '/app'],
+      ['Tutor settings', '/admin/tutor'],
       ['Enrollment & invites', '/admin/enrollment'],
       ['People', '/admin/users'],
       ['Path', '/student'],
@@ -29,7 +30,7 @@ describe('AdminShell', () => {
     for (const [name, href] of expected) {
       expect(within(nav).getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('href', href);
     }
-    for (const heading of ['Course', 'People', 'Student view']) {
+    for (const heading of ['Course', 'Teaching', 'People', 'Student view']) {
       expect(within(nav).getByText(heading, { selector: 'h2' })).toBeInTheDocument();
     }
   });

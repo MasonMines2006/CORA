@@ -95,7 +95,7 @@ function toAuthError(error: unknown): AuthApiError {
   return new AuthApiError(0, FALLBACK_MESSAGE);
 }
 
-async function call<T>(request: Promise<{ data: T }>): Promise<T> {
+export async function call<T>(request: Promise<{ data: T }>): Promise<T> {
   try {
     return (await request).data;
   } catch (error) {

@@ -26,6 +26,7 @@ from typing import Callable
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from src.chat_grounding import NOT_IN_MATERIAL_MARKER, read_grounding
+from src.learning.tutor_settings import effective_setting
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,8 @@ MAX_HISTORY_TURNS = 8
 # Passages per search, and how much of each the model sees.
 PASSAGE_CHARS = 1200
 
+# The default instructions. An admin can replace them on the Tutor settings page
+# (src/learning/tutor_settings.py); run_agent() uses effective_system_prompt().
 SYSTEM_PROMPT = f"""
 You are CORA, a tutor for one university course. You help students learn the
 course's published material.
@@ -74,7 +77,10 @@ Rules:
 """.strip()
 
 # OpenAI-style tool schemas. bind_tools() accepts these as plain dicts.
-TOOLS = [
+# These are the defaults. On the Tutor settings page an admin can switch a tool
+# off or reword its description, but never its name or parameters: _run_tool()
+# below dispatches on the name.
+DEFAULT_TOOLS = [
     {
         "type": "function",
         "function": {
@@ -113,6 +119,49 @@ TOOLS = [
     },
 ]
 
+def effective_system_prompt() -> str:
+    """The Ask instructions in force now: the admin's edit, or SYSTEM_PROMPT."""
+    return effective_setting("agent.system_prompt")
+
+
+def effective_tools() -> list[dict]:
+    """The tools the model is offered now: enabled ones, with any edited description."""
+    overrides = effective_setting("agent.tools")
+    tools = []
+    for tool in DEFAULT_TOOLS:
+        name = tool["function"]["name"]
+        override = overrides.get(name, {})
+        if not override.get("enabled", True):
+            continue  # Switched off: the model never hears of it.
+        # Build a new dict instead of changing DEFAULT_TOOLS in place.
+        function = {**tool["function"], "description": override.get("description", tool["function"]["description"])}
+        tools.append({**tool, "function": function})
+    return tools
+
+
+def __getattr__(name: str):
+    """Make `TOOLS` mean "the tools in force right now".
+
+    The Ask route (router.py) does `from src.learning.agent import TOOLS` on
+    every request and binds that list to the model. Python calls a module's
+    __getattr__ for any name the module does not define (PEP 562), so that
+    import gets effective_tools() fresh each time, and an admin's change takes
+    effect without the route needing to change.
+    """
+    if name == "TOOLS":
+        return effective_tools()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _unbind_empty_tools(model):
+    """With every tool switched off the route binds an empty list, and the
+    OpenAI API rejects `tools: []`. Use the plain model then, so it just answers.
+    """
+    if getattr(model, "kwargs", {}).get("tools") == [] and hasattr(model, "bound"):
+        return model.bound
+    return model
+
+
 Search = Callable[[str], list[dict]]
 Resolve = Callable[[str], list[dict]]
 
@@ -143,10 +192,18 @@ def run_agent(
     model,
     search: Search,
     resolve: Resolve,
+    system_prompt: str | None = None,
 ) -> dict:
-    """Answer one student message. Returns the /chat_bot-style `data` payload."""
+    """Answer one student message. Returns the /chat_bot-style `data` payload.
+
+    system_prompt defaults to the instructions in force now (the admin's edit,
+    or SYSTEM_PROMPT). Tests pass one to check it reaches the model.
+    """
+    if system_prompt is None:
+        system_prompt = effective_system_prompt()
+    model = _unbind_empty_tools(model)
     messages: list[BaseMessage] = [
-        SystemMessage(content=SYSTEM_PROMPT),
+        SystemMessage(content=system_prompt),
         *_history_messages(history),
         HumanMessage(content=question),
     ]
