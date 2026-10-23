@@ -65,6 +65,16 @@ class LearningNetworkLiveTests(unittest.TestCase):
         )
         self.assertGreater(len(self.network["relationships"]), SANITIZE_LIST_LIMIT)
 
+    def test_relationships_keep_their_real_types(self):
+        # The query once replaced every type with the literal 'RELATED_TO', so the
+        # map labelled INCLUDES, AFFECTS, REQUIRES ... all as "related to".
+        types = {relationship["type"] for relationship in self.network["relationships"]}
+        self.assertGreater(
+            len(types),
+            1,
+            f"Every course-map link has the same type {types}; the real relationship types were flattened",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

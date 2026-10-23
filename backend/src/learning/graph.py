@@ -418,7 +418,9 @@ RETURN node_rows AS nodes,
          id: elementId(relationship),
          from_id: coalesce(toString(startNode(relationship).id), toString(startNode(relationship).name), elementId(startNode(relationship))),
          to_id: coalesce(toString(endNode(relationship).id), toString(endNode(relationship).name), elementId(endNode(relationship))),
-         type: 'RELATED_TO'
+         // The real type (INCLUDES, AFFECTS, REQUIRES ...), not a flat RELATED_TO:
+         // the map labels each link with it.
+         type: type(relationship)
        }] AS relationships
 """
 

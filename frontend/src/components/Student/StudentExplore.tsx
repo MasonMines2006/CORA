@@ -115,6 +115,19 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
     [filtered.nodes, maxChunks, selectedNodeId]
   );
 
+  // NVL turns an interaction on only when its callback is present: `true` means
+  // "enable with the default behaviour". Without these the map could be clicked
+  // but not scrolled to zoom, dragged to pan, or rearranged by dragging a node.
+  const graphCallbacks = useMemo(
+    () => ({
+      onNodeClick: (node: Node) => setSelectedNodeId(String(node.id)),
+      onZoom: true,
+      onPan: true,
+      onDrag: true,
+    }),
+    []
+  );
+
   const graphRelationships: Relationship[] = useMemo(
     () =>
       filtered.relationships.map((relationship) => ({
@@ -266,7 +279,7 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
                 rels={graphRelationships}
                 nvlOptions={graphOptions}
                 ref={nvlRef}
-                mouseEventCallbacks={{ onNodeClick: (node) => setSelectedNodeId(String(node.id)) }}
+                mouseEventCallbacks={graphCallbacks}
               />
             ) : (
               <div
