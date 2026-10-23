@@ -20,6 +20,8 @@ from src.learning.graph import (
     get_suggested_concepts,
     get_course_stats,
     list_concepts,
+    get_resource_passages,
+    list_resources,
     resolve_concepts,
     search_passages,
 )
@@ -148,6 +150,34 @@ async def ask_agent(body: AgentRequest, learner: dict = Depends(get_chat_learner
         logger.exception("Ask agent failed")
         raise HTTPException(status_code=503, detail="The tutor is unavailable") from exc
     return create_api_response("Success", data=data)
+
+
+@router.get("/resources")
+async def resources(learner: dict = Depends(get_learner)):
+    """Every published document, for the student Resources page."""
+    try:
+        return await asyncio.to_thread(list_resources, get_learning_graph())
+    except Exception as exc:
+        logger.exception("Could not list resources")
+        raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
+
+
+@router.get("/resources/passages")
+async def resource_passages(
+    file_name: str = Query(min_length=1, max_length=500),
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=20, ge=1, le=50),
+    learner: dict = Depends(get_learner),
+):
+    """One published document's passages in reading order. Drafts are a 404."""
+    try:
+        page = await asyncio.to_thread(get_resource_passages, get_learning_graph(), file_name, offset, limit)
+    except Exception as exc:
+        logger.exception("Could not load resource passages")
+        raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
+    if page is None:
+        raise HTTPException(status_code=404, detail="That document is not published")
+    return page
 
 
 @router.get("/dashboard", response_model=LearningDashboard)

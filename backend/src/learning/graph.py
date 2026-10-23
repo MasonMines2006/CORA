@@ -525,6 +525,64 @@ def search_passages(graph: Neo4jGraph, query: str, limit: int = 6) -> list[dict]
     ]
 
 
+# --- Resources page: browse every published document ---------------------------
+# Published documents only, so drafts (often answer keys) never appear here.
+_LIST_RESOURCES_QUERY = """
+MATCH (document:Document)
+WHERE document.fileName IS NOT NULL
+  AND """ + published_document("document") + """
+CALL {
+  WITH document
+  MATCH (chunk:Chunk)-[:PART_OF]->(document)
+  WHERE trim(coalesce(chunk.text, '')) <> ''
+  RETURN count(chunk) AS passage_count
+}
+CALL {
+  WITH document
+  MATCH (document)<-[:PART_OF]-(:Chunk)-[:HAS_ENTITY]->(entity:__Entity__)
+  RETURN count(DISTINCT entity) AS concept_count
+}
+WITH document, passage_count, concept_count
+WHERE passage_count > 0
+RETURN document.fileName AS file_name, passage_count, concept_count
+ORDER BY toLower(document.fileName)
+"""
+
+# One published document's passages in reading order, a page at a time.
+_RESOURCE_PASSAGES_QUERY = """
+MATCH (document:Document {fileName: $file_name})
+WHERE """ + published_document("document") + """
+MATCH (chunk:Chunk)-[:PART_OF]->(document)
+WHERE trim(coalesce(chunk.text, '')) <> ''
+WITH chunk ORDER BY coalesce(chunk.position, 0), chunk.id
+WITH collect(chunk.text) AS texts
+RETURN size(texts) AS total,
+       [index IN range($offset, $offset + $limit - 1) WHERE index < size(texts) | {index: index, text: texts[index]}]
+         AS passages
+"""
+
+
+def list_resources(graph: Neo4jGraph) -> list[dict]:
+    """Every published document with how many passages and concepts it has."""
+    return [dict(row) for row in graph.query(_LIST_RESOURCES_QUERY)]
+
+
+def get_resource_passages(graph: Neo4jGraph, file_name: str, offset: int = 0, limit: int = 20) -> dict | None:
+    """A page of one published document's passages, or None if it isn't published."""
+    rows = graph.query(_RESOURCE_PASSAGES_QUERY, params={"file_name": file_name, "offset": offset, "limit": limit})
+    if not rows or not rows[0].get("total"):
+        return None
+    return {
+        "file_name": file_name,
+        "total": rows[0]["total"],
+        # Same Greek-letter repair as lessons and chat (PDF Symbol-font glyphs).
+        "passages": [
+            {"index": passage["index"], "text": restore_symbol_font(str(passage["text"]))}
+            for passage in rows[0]["passages"]
+        ],
+    }
+
+
 def get_concept_network(graph: Neo4jGraph, limit: int = 120) -> dict[str, list[dict]]:
     """Return a bounded entity-only network suitable for interactive exploration."""
     rows = graph.query(

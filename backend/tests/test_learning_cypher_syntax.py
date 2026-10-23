@@ -60,6 +60,8 @@ PARAM_PLACEHOLDERS = {
     "candidates": 5,
     "embedding": [0.1, 0.2, 0.3],
     "named_bonus": 1.0,
+    # _RESOURCE_PASSAGES_QUERY pages with integer offsets.
+    "offset": 0,
 }
 
 
