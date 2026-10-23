@@ -302,6 +302,17 @@ export const getLearningConcepts = async (signal?: AbortSignal): Promise<Learnin
   return response.data;
 };
 
+/**
+ * Concepts for any free-text question, best first: vector search over published
+ * passages, then the concepts those passages mention (backend resolve_concepts).
+ */
+export const resolveConceptText = async (text: string): Promise<{ id: string; name: string }[]> => {
+  const response = await api.get<{ id: string; name: string }[]>('/learning/concepts/resolve', {
+    params: { q: text.slice(0, 300) },
+  });
+  return response.data;
+};
+
 export const getLearningDashboard = async (signal?: AbortSignal): Promise<LearningDashboard> => {
   const response = await api.get<LearningDashboard>('/learning/dashboard', { signal });
   return response.data;

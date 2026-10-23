@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveConceptText } from '../../API/Index';
 import { chatBotAPI } from '../../services/QnaAPI';
 import AskView, { AskViewProps } from './AskView';
 import { useSessionStore } from './useSessionStore';
@@ -8,6 +9,7 @@ import { useSessionStore } from './useSessionStore';
 vi.mock('../../services/QnaAPI', () => ({ chatBotAPI: vi.fn() }));
 vi.mock('../../API/Index', () => ({
   getLearningSources: vi.fn().mockResolvedValue({ concept: {}, passages: [] }),
+  resolveConceptText: vi.fn(),
 }));
 
 const concept = (id: string, name: string) => ({
@@ -69,6 +71,7 @@ describe('AskView', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.mocked(chatBotAPI).mockReset();
+    vi.mocked(resolveConceptText).mockReset();
   });
 
   it('starts with questions drawn from published concepts', () => {
@@ -156,20 +159,49 @@ describe('AskView', () => {
     expect(screen.getAllByText('Explain prompt criticality', { selector: 'p' })).toHaveLength(1);
   });
 
-  it('sends Quiz me and Guide me straight to the named concept, and says when none matches', () => {
+  it('sends Quiz me straight to a concept when the text is just its name, without a search', () => {
     const onQuiz = vi.fn();
-    const onGuide = vi.fn();
-    render(<Harness onQuiz={onQuiz} onGuide={onGuide} />);
+    render(<Harness onQuiz={onQuiz} />);
 
     fireEvent.click(screen.getByRole('button', { name: /quiz/i, pressed: false }));
-    askQuestion('decay heat please');
+    askQuestion('Decay heat');
     expect(onQuiz).toHaveBeenCalledWith('decay');
+    expect(resolveConceptText).not.toHaveBeenCalled();
+    expect(chatBotAPI).not.toHaveBeenCalled();
+  });
+
+  it('accepts any question for Guide me by searching the published material', async () => {
+    vi.mocked(resolveConceptText).mockResolvedValue([{ id: 'rods', name: 'Control Rods' }]);
+    const onGuide = vi.fn();
+    render(<Harness onGuide={onGuide} />);
 
     fireEvent.click(screen.getByRole('button', { name: /guide/i, pressed: false }));
-    askQuestion('something unknown');
-    expect(onGuide).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent('No published concept matched');
+    askQuestion('how do the control rods work?');
+    await waitFor(() => expect(onGuide).toHaveBeenCalledWith('rods'));
+    expect(resolveConceptText).toHaveBeenCalledWith('how do the control rods work?');
     expect(chatBotAPI).not.toHaveBeenCalled();
+  });
+
+  it('searches a full question even when it mentions another concept by name', async () => {
+    // "Reactor period" is a concept, but this question is about something else.
+    vi.mocked(resolveConceptText).mockResolvedValue([{ id: 'scram', name: 'Scram' }]);
+    const onGuide = vi.fn();
+    render(<Harness onGuide={onGuide} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /guide/i, pressed: false }));
+    askQuestion('what happens to the reactor period during a scram?');
+    await waitFor(() => expect(onGuide).toHaveBeenCalledWith('scram'));
+  });
+
+  it('says so when the published material has nothing on the question', async () => {
+    vi.mocked(resolveConceptText).mockResolvedValue([]);
+    const onGuide = vi.fn();
+    render(<Harness onGuide={onGuide} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /guide/i, pressed: false }));
+    askQuestion('the weather in Raleigh');
+    expect(await screen.findByRole('status')).toHaveTextContent('Nothing in the published material');
+    expect(onGuide).not.toHaveBeenCalled();
   });
 
   it('sends a question handed over from another screen exactly once', async () => {

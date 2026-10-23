@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HiOutlineDocumentText } from 'react-icons/hi2';
-import { LearningConcept } from '../../API/Index';
+import { LearningConcept, resolveConceptText } from '../../API/Index';
 import { buildSuggestedPrompts } from '../Student/suggestedPrompts';
 import { ModeActions } from '../shell/types';
 import Button from '../ui-kit/Button';
 import AnswerTurn from './AnswerTurn';
-import { matchConcept } from './askModel';
+import { exactConcept, matchConcept } from './askModel';
 import Composer, { ComposerMode } from './Composer';
 import { StoredSession } from './sessionStore';
 import SourceDrawer from './SourceDrawer';
@@ -122,17 +122,26 @@ const AskView = (props: AskViewProps) => {
       ask(text);
       return;
     }
+    const open = mode === 'guide' ? props.onGuide : props.onQuiz;
     // "Quiz me on xenon" names a concept; "quiz me on this" inside a concept's session means that concept.
-    const concept = matchConcept(text, concepts) ?? scopeConcept;
-    if (!concept) {
-      const examples = concepts
-        .slice(0, 3)
-        .map((item) => item.name)
-        .join(', ');
-      setModeHint(`No published concept matched “${text}”.${examples ? ` Try one of: ${examples}.` : ''}`);
+    const concept = exactConcept(text, concepts) ?? scopeConcept;
+    if (concept) {
+      open(concept.id);
       return;
     }
-    (mode === 'guide' ? props.onGuide : props.onQuiz)(concept.id);
+    // Anything else ("how do control rods work?") goes to the same vector search
+    // Ask uses, which picks the concept those passages are about.
+    setModeHint('Finding the right topic…');
+    resolveConceptText(text)
+      .then((matches) => {
+        if (matches.length === 0) {
+          setModeHint(`Nothing in the published material covers “${text}”. Try asking it another way.`);
+          return;
+        }
+        setModeHint('');
+        open(matches[0].id);
+      })
+      .catch(() => setModeHint("Couldn't search the course material just now. Try again."));
   };
 
   const latestAnswer = [...turns].reverse().find((turn) => turn.role === 'cora' && turn.reply.kind === 'answer');

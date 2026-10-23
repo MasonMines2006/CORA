@@ -425,6 +425,73 @@ RETURN node_rows AS nodes,
 """
 
 
+# --- Free text -> concepts (Guide me / Quiz me) --------------------------------
+#
+# The Neo4j LLM Graph Builder answers a question with vector search over chunks
+# and then a hop into the graph. This does the same to pick a concept: find the
+# published passages closest to the question, then the concepts they mention.
+#
+# Scoring, per concept:
+#   sum of the matching passages' similarity / sqrt(passages that mention it at all)
+# The divisor is a specificity weight, like IDF in search: "Reactor" is in almost
+# every passage, so without it the hub concept would win every question.
+# A concept named in the question outright gets a flat bonus on top.
+_RESOLVE_CANDIDATE_PASSAGES = 30
+_NAMED_IN_QUESTION_BONUS = 1.0
+
+_RESOLVE_CONCEPTS_QUERY = """
+CALL db.index.vector.queryNodes('vector', $candidates, $embedding) YIELD node AS chunk, score
+MATCH (chunk)-[:PART_OF]->(document:Document)
+WHERE """ + published_document("document") + """
+MATCH (chunk)-[:HAS_ENTITY]->(entity:__Entity__)
+WHERE true
+""" + _LABEL_FILTER_CLAUSE + """
+WITH entity, sum(score) AS similarity
+WHERE COUNT { (entity)--() } >= $min_connectivity
+WITH entity, similarity,
+     COUNT { (entity)<-[:HAS_ENTITY]-(:Chunk) } AS mentions,
+     coalesce(toString(entity.name), toString(entity.id), 'Unnamed concept') AS name
+WITH entity, name,
+     similarity / sqrt(toFloat(mentions))
+       + CASE WHEN size(name) > 2 AND toLower($text) CONTAINS toLower(name) THEN $named_bonus ELSE 0.0 END
+       AS relevance
+RETURN coalesce(toString(entity.id), toString(entity.name), elementId(entity)) AS id,
+       name,
+       relevance
+ORDER BY relevance DESC, name ASC
+LIMIT $limit
+"""
+
+
+@lru_cache(maxsize=1)
+def _question_embedder():
+    """The embedding model the Chat vector index was built with (EMBEDDING_MODEL)."""
+    from src.shared.common_fn import load_embedding_model
+
+    embedder, _dimension = load_embedding_model(get_value_from_env("EMBEDDING_MODEL", "sentence_transformer"))
+    return embedder
+
+
+def resolve_concepts(graph: Neo4jGraph, text: str, limit: int = 5) -> list[dict]:
+    """Rank published concepts for any free-text question, best first."""
+    question = text.strip()
+    if not question:
+        return []
+    rows = graph.query(
+        _RESOLVE_CONCEPTS_QUERY,
+        params={
+            "embedding": _question_embedder().embed_query(question),
+            "text": question,
+            "candidates": _RESOLVE_CANDIDATE_PASSAGES,
+            "named_bonus": _NAMED_IN_QUESTION_BONUS,
+            "limit": limit,
+            "excluded_labels": sorted(excluded_entity_labels()),
+            "min_connectivity": min_concept_connectivity(),
+        },
+    )
+    return [{"id": row["id"], "name": row["name"]} for row in rows]
+
+
 def get_concept_network(graph: Neo4jGraph, limit: int = 120) -> dict[str, list[dict]]:
     """Return a bounded entity-only network suitable for interactive exploration."""
     rows = graph.query(

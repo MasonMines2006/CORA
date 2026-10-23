@@ -56,6 +56,10 @@ PARAM_PLACEHOLDERS = {
     "excluded_labels": ["document"],
     "started_ids": ["placeholder"],
     "query_vector": [0.1, 0.2, 0.3],
+    # _RESOLVE_CONCEPTS_QUERY: the vector index call needs an integer count.
+    "candidates": 5,
+    "embedding": [0.1, 0.2, 0.3],
+    "named_bonus": 1.0,
 }
 
 

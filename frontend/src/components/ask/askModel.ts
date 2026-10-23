@@ -80,6 +80,23 @@ export const matchConcept = <T extends { id: string; name: string }>(text: strin
     .sort((a, b) => b.name.length - a.name.length)
     .find((concept) => new RegExp(`(^|[^\\w])${escapeRegExp(concept.name.trim())}($|[^\\w])`, 'i').test(text));
 
+const normalise = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * The concept whose name IS the whole text ("Decay heat", "scram!"), if any.
+ * Guide me and Quiz me use this as an instant shortcut only. A full question
+ * like "what happens when the reactor scrams?" mentions "Reactor" but is about
+ * scrams, so it must go to the server's search rather than matchConcept.
+ */
+export const exactConcept = <T extends { id: string; name: string }>(text: string, concepts: T[]): T | undefined => {
+  const wanted = normalise(text);
+  return concepts.find((concept) => normalise(concept.name) === wanted);
+};
+
 const MAX_TITLE = 60;
 
 /** A session's title is its first question, shortened for the sidebar. */

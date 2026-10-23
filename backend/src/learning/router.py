@@ -19,6 +19,7 @@ from src.learning.graph import (
     get_suggested_concepts,
     get_course_stats,
     list_concepts,
+    resolve_concepts,
 )
 from src.learning.models import (
     GeneratedLesson,
@@ -83,6 +84,26 @@ async def concepts(limit: int = Query(default=18, ge=1, le=50)):
         return await asyncio.to_thread(list_concepts, get_learning_graph(), limit)
     except Exception as exc:
         logger.exception("Could not load learning concepts")
+        raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
+
+
+# Declared before the /concepts/{concept_id:path} routes so "resolve" is never
+# read as a concept id.
+@router.get("/concepts/resolve")
+async def resolve_concept_text(
+    q: str = Query(min_length=1, max_length=300),
+    learner: dict = Depends(get_learner),
+):
+    """Rank published concepts for any free-text question (Guide me / Quiz me).
+
+    Uses the chat's vector index plus one graph hop, so "how do control rods
+    work?" finds Control Rods without the student knowing the concept's name.
+    Needs a learner (guests included) because each call spends one embedding.
+    """
+    try:
+        return await asyncio.to_thread(resolve_concepts, get_learning_graph(), q)
+    except Exception as exc:
+        logger.exception("Could not resolve concept text")
         raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
 
 

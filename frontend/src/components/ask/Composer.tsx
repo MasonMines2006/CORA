@@ -12,8 +12,8 @@ const MODES: { mode: ComposerMode; label: string; short: string; icon: typeof Hi
 
 const PLACEHOLDER: Record<ComposerMode, string> = {
   ask: 'Ask about the published course material…',
-  guide: 'Name a concept and CORA will walk you through it step by step',
-  quiz: 'Name a concept and get questions at your level',
+  guide: 'Ask about anything in the course and CORA will walk you through it step by step',
+  quiz: 'Ask about anything in the course and get questions at your level',
 };
 
 interface ComposerProps {
