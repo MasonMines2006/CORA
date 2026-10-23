@@ -48,6 +48,9 @@ api.interceptors.request.use(async (config) => {
 let globalCredentials: UserCredentials | null = null;
 let credentialsInterceptorId: number | null = null;
 
+/** URL prefixes of CORA's JSON routes, which the credentials interceptor must leave alone. */
+const CORA_JSON_PREFIXES = ['/learning', '/admin', '/auth', '/public'];
+
 export const createDefaultFormData = (userCredentials: UserCredentials) => {
   // Store credentials for interceptor use
   globalCredentials = { ...userCredentials };
@@ -60,9 +63,11 @@ export const createDefaultFormData = (userCredentials: UserCredentials) => {
   // Add interceptor to automatically inject credentials into all requests
   credentialsInterceptorId = api.interceptors.request.use(
     (config) => {
-      // Learning endpoints use typed JSON bodies and server-side Neo4j settings.
-      // They must not be converted into the legacy credential FormData shape.
-      if (config.url?.startsWith('/learning') || config.url?.startsWith('/admin/materials')) {
+      // CORA's own routes (learning, admin, sign-in) take typed JSON bodies and
+      // read Neo4j settings on the server. Only the legacy workspace routes want
+      // credential FormData. Missing /admin and /auth here meant one visit to
+      // /app broke the enrollment switch with a 422 until the page was reloaded.
+      if (CORA_JSON_PREFIXES.some((prefix) => config.url?.startsWith(prefix))) {
         return config;
       }
       if (globalCredentials && config.data instanceof FormData) {
