@@ -5,6 +5,7 @@ import { unitTitle } from '../path/pathModel';
 import { useDialogFocus } from '../shell/useDialogFocus';
 import { useInertOutside } from '../shell/useInertOutside';
 import { BELOW_LG, useMediaQuery } from '../shell/useMediaQuery';
+import OriginalPdfLink from '../resources/OriginalPdfLink';
 import CitationChip from '../ui-kit/CitationChip';
 import Skeleton from '../ui-kit/Skeleton';
 
@@ -121,6 +122,9 @@ const SourceDrawer = ({ sources, index, passageCount, concept, onSelect, onClose
           {sources.length === 1 ? '' : 's'}
         </dd>
       </dl>
+      <div className='mt-3'>
+        <OriginalPdfLink fileName={source} />
+      </div>
       <PassageQuote state={passages} source={source} concept={concept} />
       <hr className='my-5 border-slate-100' />
       <h3 className='text-[12px] font-semibold uppercase tracking-wider text-slate-500'>All sources in this answer</h3>

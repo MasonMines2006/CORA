@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLearningLesson, getLearningSources, LearningLesson, saveLessonProgress } from '../../API/Index';
 import LessonPlayer from './LessonPlayer';
+
+// The source panels link to the Resources page, so every render needs a router.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../API/Index', () => ({
   getLearningLesson: vi.fn(),

@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLearningSources } from '../../API/Index';
 import PublishedSources from './PublishedSources';
+
+// The source panels link to the Resources page, so every render needs a router.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../API/Index', () => ({ getLearningSources: vi.fn() }));
 const data = {
@@ -26,6 +30,11 @@ describe('PublishedSources', () => {
     expect(screen.queryByText('Published B passage')).not.toBeInTheDocument();
     open('B.pdf');
     expect(await screen.findByText('Published B passage')).toBeInTheDocument();
+    // The original file is one tap away, on the Resources page.
+    expect(screen.getByRole('link', { name: 'Open the original PDF' })).toHaveAttribute(
+      'href',
+      '/student?view=resources&doc=B.pdf'
+    );
     expect(screen.queryByText('Published A passage')).not.toBeInTheDocument();
   });
 

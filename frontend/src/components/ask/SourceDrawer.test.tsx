@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { render as rtlRender, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SourceDrawer from './SourceDrawer';
+
+// The source panels link to the Resources page, so every render needs a router.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../API/Index', () => ({ getLearningSources: vi.fn() }));
 
@@ -39,6 +43,10 @@ describe('SourceDrawer', () => {
     setPhoneWidth(false);
     renderDrawer();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the original PDF' })).toHaveAttribute(
+      'href',
+      '/student?view=resources&doc=RTM.pdf'
+    );
     expect(screen.getByText('Chat thread')).not.toHaveAttribute('inert');
   });
 });

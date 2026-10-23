@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { getLearningSources, LearningSourcePassage } from '../../API/Index';
+import OriginalPdfLink from '../resources/OriginalPdfLink';
 
 interface PublishedSourcesProps {
   conceptId: string;
@@ -74,6 +75,7 @@ const PublishedSources = ({ conceptId, sources }: PublishedSourcesProps) => {
               Close sources
             </button>
           </div>
+          <OriginalPdfLink fileName={selected} />
           <div aria-live='polite'>
             {load.status === 'loading' && <p>Loading published passages…</p>}
             {load.status === 'error' && (

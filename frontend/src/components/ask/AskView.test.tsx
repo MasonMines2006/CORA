@@ -1,10 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { askAgent, resolveConceptText } from '../../API/Index';
 import { chatBotAPI } from '../../services/QnaAPI';
 import AskView, { AskViewProps } from './AskView';
 import { useSessionStore } from './useSessionStore';
+
+// The source panels link to the Resources page, so every render needs a router.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../services/QnaAPI', () => ({ chatBotAPI: vi.fn() }));
 vi.mock('../../API/Index', () => ({
