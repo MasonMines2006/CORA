@@ -28,7 +28,7 @@ type NavSection = { heading: string; items: NavItem[] };
 
 /**
  * Every item points at something CORA already has. Nothing here needs new
- * backend work: Workspace is the original upload-and-graph app at /app, and
+ * backend work: Graph builder is the original Neo4j upload-and-graph app at /app, and
  * the Student view items open the student app as this admin.
  */
 const SECTIONS: NavSection[] = [
@@ -36,7 +36,13 @@ const SECTIONS: NavSection[] = [
     heading: 'Course',
     items: [
       { label: 'Materials', hint: 'Review and publish', to: '/admin', icon: HiOutlineDocumentCheck, page: 'materials' },
-      { label: 'Workspace', hint: 'Upload and build the graph', to: '/app', icon: HiOutlineCloudArrowUp },
+      {
+        label: 'Graph builder (advanced)',
+        // Opens the original Neo4j LLM Graph Builder, which has its own look.
+        hint: 'Upload files · opens the Neo4j tool',
+        to: '/app',
+        icon: HiOutlineCloudArrowUp,
+      },
     ],
   },
   {

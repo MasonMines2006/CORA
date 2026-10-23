@@ -81,7 +81,7 @@ const AdminMaterials = () => {
             <p className='mt-2 text-sm text-slate-600'>Review extracted passages, then publish sources for students.</p>
           </div>
           <Link to='/app' className='rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white'>
-            Upload in workspace
+            Upload files (graph builder)
           </Link>
         </header>
 

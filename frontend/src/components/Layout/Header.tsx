@@ -94,6 +94,17 @@ const Header: React.FC<HeaderProp> = ({ chatOnly, deleteOnClick, setOpenConnecti
                 alt='Neo4j Logo'
               />
             </Typography>
+            {/* This is the Neo4j Graph Builder that CORA's admin sidebar opens as
+                "Graph builder (advanced)". Give admins an obvious way home. */}
+            {!chatOnly && (
+              <button
+                type='button'
+                onClick={() => navigate('/admin')}
+                className='ml-4 whitespace-nowrap text-sm font-semibold underline'
+              >
+                ← Back to CORA admin
+              </button>
+            )}
           </section>
           {!chatOnly ? (
             <section className='items-center justify-end w-1/3 grow-0 flex'>
