@@ -46,13 +46,15 @@ const settleTurn = (turn: AskTurn): AskTurn => {
   return turn;
 };
 
-export const loadSessions = (raw: string | null): StoredSession[] => {
+export const loadSessions = (raw: string | null, settlePending = true): StoredSession[] => {
   try {
     const parsed: unknown = JSON.parse(raw ?? '[]');
     if (!Array.isArray(parsed)) {
       return [];
     }
-    return parsed.filter(isSession).map((session) => ({ ...session, turns: session.turns?.map(settleTurn) }));
+    return parsed
+      .filter(isSession)
+      .map((session) => ({ ...session, turns: settlePending ? session.turns?.map(settleTurn) : session.turns }));
   } catch {
     return [];
   }

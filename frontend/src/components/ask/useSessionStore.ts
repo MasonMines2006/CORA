@@ -1,52 +1,109 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SessionMode } from '../shell/types';
-import { loadSessions, recordActivity, StoredSession, storageKey, withSession } from './sessionStore';
+import { recordActivity, StoredSession, storageKey, withSession } from './sessionStore';
+import {
+  clearSessions,
+  entryPrefix,
+  epochKey,
+  sessionEpoch,
+  mergeSessions,
+  migrateSessions,
+  pruneSessions,
+  readSessions,
+  saveSession,
+} from './sessionPersistence';
 
-/* localStorage can throw (private mode, storage full, blocked). Never let that break the app. */
-const read = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const write = (key: string, sessions: StoredSession[]) => {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(sessions));
-  } catch {
-    // Sessions just won't survive a reload; the conversation on screen is unaffected.
-  }
-};
-
-/**
- * The recent-sessions list for one person (keyed by email, or "guest").
- * Lives in StudentApp so the sidebar and Ask share it, and an answer that
- * arrives after you've left Ask still lands in the right conversation.
- */
+/** Recent sessions for one person, synchronized with other tabs on this device. */
 export const useSessionStore = (userKey: string | undefined) => {
   const key = storageKey(userKey);
-  // The list remembers whose it is, so one person's sessions are never written under another's key.
-  const [store, setStore] = useState(() => ({ key, sessions: loadSessions(read(key)) }));
+  const [store, setStore] = useState(() => ({ key, epoch: sessionEpoch(key), sessions: readSessions(key, true) }));
+  const latest = useRef(store);
+  latest.current = store;
+  const unsaved = useRef({ key, ids: new Set<string>() });
+  if (unsaved.current.key !== key) {
+    unsaved.current = { key, ids: new Set<string>() };
+  }
   if (store.key !== key) {
-    // Someone signed in or out: switch lists during this render, before anything is saved.
-    setStore({ key, sessions: loadSessions(read(key)) });
+    const next = { key, epoch: sessionEpoch(key), sessions: readSessions(key, true) };
+    latest.current = next;
+    setStore(next);
   }
 
   useEffect(() => {
-    write(store.key, store.sessions);
-  }, [store]);
+    migrateSessions(key);
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea && event.storageArea !== window.localStorage) {
+        return;
+      }
+      if (
+        event.key !== null &&
+        event.key !== key &&
+        event.key !== epochKey(key) &&
+        !event.key.startsWith(entryPrefix(key))
+      ) {
+        return;
+      }
+      const epoch = sessionEpoch(key);
+      let sessions = readSessions(key);
+      if (event.key === null || latest.current.epoch !== epoch) {
+        unsaved.current.ids.clear();
+      } else {
+        // Another tab must not discard a reply that could not be saved because
+        // storage was full. Only an explicit clear may discard those local edits.
+        for (const session of latest.current.sessions) {
+          if (unsaved.current.ids.has(session.id)) {
+            sessions = withSession(sessions, session);
+          }
+        }
+      }
+      const next = { key, epoch, sessions };
+      latest.current = next;
+      setStore(next);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [key]);
 
-  const setSessions = useCallback((change: (list: StoredSession[]) => StoredSession[]) => {
-    setStore((current) => ({ ...current, sessions: change(current.sessions) }));
-  }, []);
+  const setSessions = useCallback(
+    (change: (list: StoredSession[]) => StoredSession[]) => {
+      if (latest.current.key !== key) {
+        return;
+      }
+      // Read fresh data before a mutation, even when the browser has not yet
+      // delivered the other tab's storage event. Only changed entries are saved.
+      const epoch = sessionEpoch(key);
+      const memory = latest.current.epoch === epoch ? latest.current.sessions : [];
+      if (latest.current.epoch !== epoch) {
+        unsaved.current.ids.clear();
+      }
+      let before = mergeSessions(memory, readSessions(key));
+      for (const session of memory) {
+        if (unsaved.current.ids.has(session.id)) {
+          before = withSession(before, session);
+        }
+      }
+      const sessions = change(before);
+      for (const session of sessions) {
+        if (before.find((item) => item.id === session.id) !== session) {
+          if (saveSession(key, session)) {
+            unsaved.current.ids.delete(session.id);
+          } else {
+            unsaved.current.ids.add(session.id);
+          }
+        }
+      }
+      pruneSessions(key);
+      const next = { key, epoch, sessions };
+      latest.current = next;
+      setStore(next);
+    },
+    [key]
+  );
 
   const upsert = useCallback(
     (session: StoredSession) => setSessions((list) => withSession(list, session)),
     [setSessions]
   );
-
-  /** Change one session based on its latest saved state (safe while other updates are in flight). */
   const update = useCallback(
     (id: string, change: (session: StoredSession) => StoredSession) => {
       setSessions((list) => {
@@ -56,22 +113,19 @@ export const useSessionStore = (userKey: string | undefined) => {
     },
     [setSessions]
   );
-
   const record = useCallback(
     (mode: Exclude<SessionMode, 'ask'>, conceptId: string, title: string) =>
       setSessions((list) => recordActivity(list, { mode, conceptId, title })),
     [setSessions]
   );
 
-  /** Forget everything for this person (used on sign-out). */
   const clear = useCallback(() => {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // Nothing to clear if storage is unavailable.
-    }
-    setSessions(() => []);
-  }, [key, setSessions]);
+    clearSessions(key);
+    unsaved.current.ids.clear();
+    const next = { key, epoch: sessionEpoch(key), sessions: [] };
+    latest.current = next;
+    setStore(next);
+  }, [key]);
 
   return { sessions: store.key === key ? store.sessions : [], upsert, update, record, clear };
 };
