@@ -8,7 +8,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { createAccount, TestAccount } from './support/accounts';
-import { MOCK_CHAT_ANSWER, MOCK_SOURCE, mockChat } from './support/llmMocks';
+import { ASK_ROUTES, MOCK_CHAT_ANSWER, MOCK_SOURCE, mockChat } from './support/llmMocks';
 import { signInAs } from './support/session';
 
 const QUESTION = 'What does a neutron reflector do?';
@@ -30,7 +30,8 @@ test('Ask a question and get a grounded answer with its sources', async ({ page 
 
   const composer = page.getByRole('textbox', { name: 'Message CORA' });
   await composer.fill(QUESTION);
-  const chatResponse = page.waitForResponse((response) => response.url().endsWith('/chat_bot'));
+  // Ask sends the question to the tutor agent first.
+  const chatResponse = page.waitForResponse((response) => response.url().endsWith('/learning/agent'));
   await page.getByRole('button', { name: 'Send' }).click();
 
   // What the server sent back.
@@ -38,7 +39,7 @@ test('Ask a question and get a grounded answer with its sources', async ({ page 
   const body = await response.json();
   expect(body.status).toBe('Success');
   expect(body.data.message).toBe(MOCK_CHAT_ANSWER);
-  // The question went out in the request (it is form data).
+  // The question went out in the request.
   expect(response.request().postData()).toContain(QUESTION);
 
   // What the learner sees: the session, a grounded badge, and a source card.
@@ -63,14 +64,16 @@ test('Ask a question and get a grounded answer with its sources', async ({ page 
 });
 
 test('an answer with no sources says it is not in the material', async ({ page }) => {
-  await page.route('**/api/chat_bot', (route) =>
-    route.fulfill({
-      json: {
-        status: 'Success',
-        data: { message: 'I could not find that in the course material.', info: { sources: [], error: '' } },
-      },
-    })
-  );
+  for (const url of ASK_ROUTES) {
+    await page.route(url, (route) =>
+      route.fulfill({
+        json: {
+          status: 'Success',
+          data: { message: 'I could not find that in the course material.', info: { sources: [], error: '' } },
+        },
+      })
+    );
+  }
   await signInAs(page, student);
   await page.goto('/student?view=ask');
 

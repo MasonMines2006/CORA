@@ -139,34 +139,42 @@ export async function mockQuiz(page: Page): Promise<{ gradedAnswers: () => numbe
   return { gradedAnswers: () => gradedAnswers };
 }
 
+/** Both Ask endpoints. Ask calls the agent first and /chat_bot only if the agent fails. */
+export const ASK_ROUTES = ['**/api/learning/agent', '**/api/chat_bot'];
+
 /**
- * POST /chat_bot: a grounded answer with one source document and two passages,
- * in the `{status, data: {message, info}}` envelope the real endpoint uses.
+ * POST /learning/agent and POST /chat_bot: a grounded answer with one source
+ * document and two passages, in the `{status, data: {message, info}}` envelope
+ * both real endpoints use. Without the agent route mocked, Ask would send the
+ * test's question to the real model.
  */
 export async function mockChat(page: Page): Promise<void> {
-  await page.route('**/api/chat_bot', (route) =>
-    route.fulfill({
-      json: {
-        status: 'Success',
-        message: 'Chat response',
-        data: {
-          session_id: 'e2e-session',
-          message: MOCK_CHAT_ANSWER,
-          info: {
-            sources: [MOCK_SOURCE],
-            model: 'e2e-mock',
-            nodedetails: {
-              chunkdetails: [
-                { id: 'chunk-1', score: 0.91 },
-                { id: 'chunk-2', score: 0.84 },
-              ],
+  for (const url of ASK_ROUTES) {
+    await page.route(url, (route) =>
+      route.fulfill({
+        json: {
+          status: 'Success',
+          message: 'Chat response',
+          data: {
+            session_id: 'e2e-session',
+            message: MOCK_CHAT_ANSWER,
+            info: {
+              sources: [MOCK_SOURCE],
+              model: 'e2e-mock',
+              nodedetails: {
+                chunkdetails: [
+                  { id: 'chunk-1', score: 0.91 },
+                  { id: 'chunk-2', score: 0.84 },
+                ],
+              },
+              actions: [],
+              error: '',
             },
-            error: '',
           },
         },
-      },
-    })
-  );
+      })
+    );
+  }
 }
 
 const reviewCard = (n: number) => ({
