@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import AdminNav from './AdminNav';
+import AdminShell from './AdminShell';
 import { listMaterials, Material, MaterialPreview, previewMaterial, setMaterialPublished } from '../../API/Materials';
 
 const messageFromError = (error: unknown): string =>
@@ -72,9 +72,8 @@ const AdminMaterials = () => {
   };
 
   return (
-    <div className='min-h-screen bg-stone-50 text-slate-900'>
-      <AdminNav current='materials' />
-      <main id='main' className='mx-auto max-w-6xl px-6 py-10'>
+    <AdminShell current='materials'>
+      <div className='mx-auto max-w-6xl px-6 py-10'>
         <header className='mb-8 flex flex-wrap items-center justify-between gap-4'>
           <div>
             <p className='text-xs font-semibold uppercase tracking-wider text-red-600'>CORA administration</p>
@@ -91,7 +90,9 @@ const AdminMaterials = () => {
             {error}
           </p>
         )}
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]'>
+        {/* minmax(0,1fr) on phones: an auto column grows to fit the longest filename,
+            so `truncate` never kicked in and the page scrolled sideways. */}
+        <div className='grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]'>
           <section aria-label='Uploaded materials' className='rounded-2xl border border-stone-200 bg-white p-5'>
             <h2 className='mb-4 text-lg font-semibold'>Uploaded material</h2>
             {loading && <p className='text-sm text-slate-500'>Loading materials…</p>}
@@ -181,8 +182,8 @@ const AdminMaterials = () => {
             )}
           </section>
         </div>
-      </main>
-    </div>
+      </div>
+    </AdminShell>
   );
 };
 

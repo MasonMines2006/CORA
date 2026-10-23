@@ -43,7 +43,9 @@ export const UsersTable: React.FC<UsersTableProps> = ({
   onUnlock,
 }) => (
   // Admin is desktop-first; on small screens the table scrolls inside its card.
-  <div className='overflow-x-auto rounded-[16px] border border-slate-200 bg-white'>
+  // `relative` keeps the cells' sr-only labels (position: absolute) inside this
+  // scroller. Without it they escaped and made the whole page 540px wide on phones.
+  <div className='relative overflow-x-auto rounded-[16px] border border-slate-200 bg-white'>
     <table className='w-full min-w-[720px] text-left text-[14px]'>
       <thead className='border-b border-slate-200 text-[12px] uppercase tracking-wider text-slate-500'>
         <tr>

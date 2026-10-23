@@ -6,7 +6,7 @@
  * - People: change role, issue a password-reset link, deactivate/reactivate.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AdminUser,
   AuthApiError,
@@ -24,7 +24,7 @@ import {
 } from '../../API/authApi';
 import { useSession } from '../../context/session';
 import { ROLE_NAMES } from '../Auth/JoinPage';
-import AdminNav from '../Admin/AdminNav';
+import AdminShell from '../Admin/AdminShell';
 import CopyField from './CopyField';
 import InvitePanel from './InvitePanel';
 import UsersTable from './UsersTable';
@@ -57,6 +57,16 @@ const UsersAdmin: React.FC = () => {
     refresh();
   }, [refresh]);
 
+  // React Router doesn't scroll to #enrollment / #people on its own. Wait until
+  // the page has loaded, or the People section is still too short to land on.
+  const location = useLocation();
+  useEffect(() => {
+    if (load !== 'ready' || !location.hash) {
+      return;
+    }
+    document.getElementById(location.hash.slice(1))?.scrollIntoView?.({ block: 'start' });
+  }, [load, location.hash]);
+
   /** Run an admin action; show the server's message if it refuses. */
   const act = async (action: () => Promise<unknown>) => {
     setActionError('');
@@ -88,13 +98,9 @@ const UsersAdmin: React.FC = () => {
   }
 
   return (
-    <div className='min-h-screen bg-slate-50 font-body text-slate-900'>
-      <AdminNav current='users' />
-      <main id='main' className='mx-auto max-w-5xl space-y-6 px-6 py-8'>
-        <div className='flex flex-wrap items-center justify-between gap-4'>
-          <h1 className='font-display text-[30px] font-bold tracking-tight'>Users</h1>
-          <EnrollmentSwitch isOpen={openEnrollment} disabled={load !== 'ready'} onToggle={toggleEnrollment} />
-        </div>
+    <AdminShell current={location.hash === '#people' ? 'people' : 'enrollment'}>
+      <div className='mx-auto max-w-5xl space-y-6 px-6 py-8 font-body'>
+        <h1 className='font-display text-[30px] font-bold tracking-tight'>Users</h1>
 
         {load === 'loading' && <p className='text-slate-500'>Loading people…</p>}
         {load === 'error' && (
@@ -113,37 +119,57 @@ const UsersAdmin: React.FC = () => {
           </div>
         )}
 
-        {load === 'ready' && (
-          <>
-            <InvitePanel onCreated={refresh} />
-            {actionError && (
-              <p role='alert' className='text-[14px] text-red-700'>
-                {actionError}
-              </p>
-            )}
-            {resetLink && (
-              <section className='rounded-[16px] border border-amber-300 bg-amber-50 p-5'>
-                <p className='text-[14px] text-slate-700'>
-                  Reset link for <strong>{resetLink.email}</strong>. Send it to them; it works once, for 24 hours.
-                </p>
-                <div className='mt-2'>
-                  <CopyField label={`Reset link for ${resetLink.email}`} value={linkUrl('reset', resetLink.token)} />
-                </div>
-              </section>
-            )}
-            <UsersTable
-              users={users}
-              myId={session.user?.id}
-              onRoleChange={changeRole}
-              onActiveChange={changeActive}
-              onResetLink={makeResetLink}
-              onUnlock={unlock}
-            />
-            {invites.length > 0 && <PendingInvites invites={invites} />}
-          </>
+        {load === 'ready' && actionError && (
+          <p role='alert' className='text-[14px] text-red-700'>
+            {actionError}
+          </p>
         )}
-      </main>
-    </div>
+
+        {/* The sidebar links to these two sections by id. */}
+        <section id='enrollment' aria-labelledby='enrollment-heading' className='scroll-mt-6 space-y-4'>
+          <div className='flex flex-wrap items-center justify-between gap-4'>
+            <h2 id='enrollment-heading' className='font-display text-[22px] font-bold'>
+              Enrollment & invites
+            </h2>
+            <EnrollmentSwitch isOpen={openEnrollment} disabled={load !== 'ready'} onToggle={toggleEnrollment} />
+          </div>
+          {load === 'ready' && (
+            <>
+              <InvitePanel onCreated={refresh} />
+              {invites.length > 0 && <PendingInvites invites={invites} />}
+            </>
+          )}
+        </section>
+
+        <section id='people' aria-labelledby='people-heading' className='scroll-mt-6 space-y-4'>
+          <h2 id='people-heading' className='font-display text-[22px] font-bold'>
+            People
+          </h2>
+          {load === 'ready' && (
+            <>
+              {resetLink && (
+                <section className='rounded-[16px] border border-amber-300 bg-amber-50 p-5'>
+                  <p className='text-[14px] text-slate-700'>
+                    Reset link for <strong>{resetLink.email}</strong>. Send it to them; it works once, for 24 hours.
+                  </p>
+                  <div className='mt-2'>
+                    <CopyField label={`Reset link for ${resetLink.email}`} value={linkUrl('reset', resetLink.token)} />
+                  </div>
+                </section>
+              )}
+              <UsersTable
+                users={users}
+                myId={session.user?.id}
+                onRoleChange={changeRole}
+                onActiveChange={changeActive}
+                onResetLink={makeResetLink}
+                onUnlock={unlock}
+              />
+            </>
+          )}
+        </section>
+      </div>
+    </AdminShell>
   );
 };
 

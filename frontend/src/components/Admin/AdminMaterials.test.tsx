@@ -46,10 +46,14 @@ describe('AdminMaterials', () => {
     await waitFor(() => expect(setMaterialPublished).toHaveBeenCalledWith('New topic.pdf', true));
   });
 
-  it('links to the Users page, where open enrollment and invites live', async () => {
+  it('sits in the admin shell, which links to enrollment and people', async () => {
     renderPage();
     expect(await screen.findByText('New topic.pdf')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/admin/users');
+    expect(screen.getByRole('link', { name: /^Enrollment & invites/ })).toHaveAttribute(
+      'href',
+      '/admin/users#enrollment'
+    );
+    expect(screen.getByRole('link', { name: /^Materials/ })).toHaveAttribute('aria-current', 'page');
   });
 
   it('disables publication when extraction found no usable passages', async () => {
