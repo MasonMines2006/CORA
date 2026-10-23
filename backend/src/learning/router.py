@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from src.auth import get_chat_learner, get_learner
 from src.learning.generation import generate_lesson, generate_quiz
+from src.learning.lesson_overrides import get_lesson_override, lesson_response_from_override
 from src.model_tiers import GuestModelNotConfigured, cache_variant, chat_model_for, learning_model_for
 from src.learning.graph import (
     get_concept,
@@ -361,6 +362,13 @@ async def lesson(concept_id: str, learner: dict = Depends(get_learner)):
     if not concept:
         raise HTTPException(status_code=404, detail="Concept was not found in completed course material")
     context, sources, source_hash = await asyncio.to_thread(get_source_context, graph, concept_id)
+
+    # An admin-edited lesson (Lessons editor, /admin/lessons) wins over the AI
+    # one for everyone, guests included, and is never regenerated over.
+    override = await asyncio.to_thread(get_lesson_override, concept_id)
+    if override:
+        return lesson_response_from_override(concept, override, sources)
+
     if not context:
         raise HTTPException(status_code=409, detail="This concept does not have usable source material yet")
 

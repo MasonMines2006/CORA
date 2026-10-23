@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { IconType } from 'react-icons';
 import {
   HiOutlineChatBubbleOvalLeft,
+  HiOutlineAcademicCap,
   HiOutlineAdjustmentsHorizontal,
   HiOutlineCloudArrowUp,
   HiOutlineDocumentCheck,
@@ -49,6 +50,13 @@ const SECTIONS: NavSection[] = [
   {
     heading: 'Teaching',
     items: [
+      {
+        label: 'Lessons',
+        hint: 'Edit guided lessons',
+        to: '/admin/lessons',
+        icon: HiOutlineAcademicCap,
+        page: 'lessons',
+      },
       {
         label: 'Tutor settings',
         hint: 'Ask, lesson and quiz instructions',

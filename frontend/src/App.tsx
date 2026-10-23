@@ -10,6 +10,7 @@ import Home from './Home';
 import Landing from './components/Landing/Landing';
 import StudentApp from './components/Student/StudentApp';
 import AdminMaterials from './components/Admin/AdminMaterials';
+import LessonsAdmin from './components/admin-lessons/LessonsAdmin';
 import TutorSettingsAdmin from './components/admin-tutor/TutorSettingsAdmin';
 import { SKIP_AUTH } from './utils/Constants.ts';
 
@@ -29,6 +30,10 @@ const App = () => {
       <Route
         path='/admin/enrollment'
         element={SKIP_AUTH ? <EnrollmentAdmin /> : <AuthenticationGuard component={EnrollmentAdmin} />}
+      />
+      <Route
+        path='/admin/lessons'
+        element={SKIP_AUTH ? <LessonsAdmin /> : <AuthenticationGuard component={LessonsAdmin} />}
       />
       <Route
         path='/admin/tutor'

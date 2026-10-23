@@ -20,6 +20,7 @@ describe('AdminShell', () => {
     const expected: [string, string][] = [
       ['Materials', '/admin'],
       ['Graph builder \\(advanced\\)', '/app'],
+      ['Lessons', '/admin/lessons'],
       ['Tutor settings', '/admin/tutor'],
       ['Enrollment & invites', '/admin/enrollment'],
       ['People', '/admin/users'],
