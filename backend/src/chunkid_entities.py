@@ -3,6 +3,7 @@ import logging
 import re
 
 from src.graph_query import get_graphDB_driver
+from src.learning.symbol_font import restore_symbol_font
 from src.shared.constants import (
     CHAT_ENTITY_VECTOR_MODE,
     CHAT_GLOBAL_VECTOR_FULLTEXT_MODE,
@@ -113,6 +114,10 @@ def process_chunk_data(chunk_data):
             doc_properties = {prop: record["doc"].get(prop, None) for prop in required_doc_properties}
             for chunk in record["chunks"]:
                 chunk.update(doc_properties)
+                # Show Symbol-font Greek as real letters. Only the display text
+                # changes; the chunk id the frontend looks chunks up by does not.
+                if isinstance(chunk.get("text"), str):
+                    chunk["text"] = restore_symbol_font(chunk["text"])
                 if chunk["fileSource"] == "youtube":
                     chunk["start_time"] = min(
                         time_to_seconds(chunk.get('start_time', "0")),
