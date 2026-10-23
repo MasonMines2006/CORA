@@ -84,7 +84,10 @@ const GroundedAnswer = (props: AnswerTurnProps & { reply: Extract<CoraReply, { k
           </div>
           {/* Replies saved before the agent existed have no actions, hence the `?? []`. */}
           <AgentActions actions={reply.actions ?? []} onGuide={props.onGuide} onQuiz={props.onQuiz} />
-          {props.concept && <ModeHandoff concept={props.concept} onGuide={props.onGuide} onQuiz={props.onQuiz} />}
+          {/* When the agent already offered a quiz or lesson, the generic "Keep going" box would repeat it. */}
+          {props.concept && !reply.actions?.length && (
+            <ModeHandoff concept={props.concept} onGuide={props.onGuide} onQuiz={props.onQuiz} />
+          )}
         </div>
       )}
     </>

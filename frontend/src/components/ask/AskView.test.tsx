@@ -227,6 +227,22 @@ describe('AskView', () => {
   });
 
   describe('with the Ask agent', () => {
+    it('does not repeat its offer with the generic "Keep going" box', async () => {
+      // The question names "Decay heat", which would normally show "Keep going on Decay heat".
+      vi.mocked(askAgent).mockResolvedValue(
+        agentReply(
+          'Decay heat is heat after shutdown.',
+          ['RTM.pdf'],
+          [{ type: 'lesson', concept_id: 'decay', concept_name: 'Decay heat' }]
+        )
+      );
+      render(<Harness />);
+      askQuestion('Teach me decay heat');
+
+      expect(await screen.findByRole('button', { name: 'Open the Decay heat lesson' })).toBeInTheDocument();
+      expect(screen.queryByText('Keep going on')).not.toBeInTheDocument();
+    });
+
     it('answers through the agent and offers its quiz and lesson as next steps', async () => {
       vi.mocked(askAgent).mockResolvedValue(
         agentReply(

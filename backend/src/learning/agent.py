@@ -49,7 +49,9 @@ Tools:
   wants to be quizzed, tested, or to practise.
 - start_lesson: open a step-by-step guided lesson on a topic. Use it when the
   student wants to learn, be taught, or be walked through something.
-You can answer and start a quiz or lesson in the same reply.
+You can answer and start a quiz or lesson in the same reply. Starting one puts
+a button under your reply; it does not open by itself. So say something like
+"Use the button below to start the quiz", never "the quiz has started".
 When the student asks to be taught, walked through, or to learn a topic
 ("teach me X", "explain X step by step", "help me learn X"), call start_lesson
 and reply with a short summary of two or three sentences. Do not write the
@@ -190,7 +192,7 @@ def _run_tool(name: str, args: dict, search: Search, resolve: Resolve, passages:
         kind = "quiz" if name == "start_quiz" else "lesson"
         if not any(action["type"] == kind and action["concept_id"] == concept["id"] for action in actions):
             actions.append({"type": kind, "concept_id": concept["id"], "concept_name": concept["name"]})
-        return json.dumps({"started": kind, "concept": concept["name"], "note": "The student sees a button to open it."})
+        return json.dumps({"started": kind, "concept": concept["name"], "note": "A button under your reply opens it. It has not started yet."})
 
     logger.warning("Agent asked for an unknown tool %r", name)
     return f"There is no tool called {name}."
