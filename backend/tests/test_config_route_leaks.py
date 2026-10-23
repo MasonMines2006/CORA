@@ -105,6 +105,22 @@ class BackendConnectionConfigurationTests(RouteLeakTestCase):
         for field in ("write_access", "gds_status", "gcs_file_cache", "graph_connection"):
             self.assertIn(field, data)
 
+    def test_graph_connection_is_a_plain_string_not_a_list(self):
+        # A stray trailing comma once made this a tuple, sent as ["True"].
+        self.act_as(ADMIN)
+        data = self.connect().json()["data"]
+
+        self.assertEqual(data["graph_connection"], "True")
+
+    def test_connecting_skips_the_schema_refresh(self):
+        # The schema refresh is unused here and took seconds on the course
+        # graph; while it ran, the whole server answered nothing else.
+        self.act_as(ADMIN)
+        self.connect()
+
+        _, kwargs = score.Neo4jGraph.call_args
+        self.assertIs(kwargs.get("refresh_schema"), False)
+
     def test_failure_does_not_leak_to_anyone(self):
         for user in (STUDENT, ADMIN):
             with self.subTest(role=user["role"]):

@@ -246,6 +246,18 @@ const PageLayout: React.FC = () => {
         setShowDisconnectButton(isModalOpen);
         localStorage.setItem('disconnectButtonState', isModalOpen ? 'true' : 'false');
       };
+      // The tour's first step says "fill out the neo4j credentials". That only
+      // makes sense once we know the server could NOT connect for us, so this
+      // runs after the answer, never up front. (It used to start on mount, and
+      // first-time detection reads 'neo4j.connection', which a server-side
+      // connection never writes, so every admin got the tour every visit.)
+      const startConnectTour = () => {
+        if (!isAuthenticated && isFirstTimeUser) {
+          setActiveSpotlight('loginbutton');
+        } else if ((isAuthenticated || SKIP_AUTH) && isFirstTimeUser) {
+          setActiveSpotlight('connectbutton');
+        }
+      };
       try {
         const backendApiResponse = await envConnectionAPI();
         const connectionData = backendApiResponse.data;
@@ -264,7 +276,9 @@ const PageLayout: React.FC = () => {
           createDefaultFormData({ uri: credentials.uri, email: credentials.email ?? '' });
           setGdsActive(credentials.isgdsActive);
           setConnectionStatus(Boolean(connectionData.data.graph_connection));
-          setIsReadOnlyUser(connectionData.data.isReadonlyUser);
+          // The server sends write_access, not isReadonlyUser; use the value
+          // derived from it above (reading the missing field gave undefined).
+          setIsReadOnlyUser(credentials.isReadonlyUser);
           handleDisconnectButtonState(false);
         } else if (!connectionData.data && connectionData.status === 'Success') {
           const storedCredentials = localStorage.getItem('neo4j.connection');
@@ -287,25 +301,21 @@ const PageLayout: React.FC = () => {
             handleDisconnectButtonState(true);
           } else {
             handleDisconnectButtonState(true);
+            startConnectTour();
           }
         } else {
           setErrorMessage(backendApiResponse?.data?.error);
           handleDisconnectButtonState(true);
+          startConnectTour();
         }
       } catch (error) {
         if (error instanceof Error) {
           showErrorToast(error.message);
         }
+        startConnectTour();
       }
     }
     initializeConnection();
-    if (!isAuthenticated && isFirstTimeUser) {
-      setActiveSpotlight('loginbutton');
-    }
-
-    if ((isAuthenticated || SKIP_AUTH) && isFirstTimeUser) {
-      setActiveSpotlight('connectbutton');
-    }
   }, [isAuthenticated, isFirstTimeUser]);
 
   const toggleLeftDrawer = useCallback(() => {

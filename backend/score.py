@@ -1161,7 +1161,11 @@ async def backend_connection_configuration(user=Depends(get_learner)):
         password= get_value_from_env("NEO4J_PASSWORD")
         gcs_cache = get_value_from_env("GCS_FILE_CACHE","False","bool")
         if all([uri, username, database, password]):
-            graph = Neo4jGraph()
+            # refresh_schema=False: the check below never reads the schema, and
+            # refreshing it took seconds on the course graph. Building the graph
+            # in a thread keeps this async route from freezing every other
+            # request (even /health) while the driver connects.
+            graph = await asyncio.to_thread(Neo4jGraph, refresh_schema=False)
             logging.info(f'login connection status of object: {graph}')
             if graph is not None:
                 graph_connection = True        
@@ -1172,7 +1176,8 @@ async def backend_connection_configuration(user=Depends(get_learner)):
                 elapsed_time = end - start
                 result['api_name'] = 'backend_connection_configuration'
                 result['elapsed_api_time'] = f'{elapsed_time:.2f}'
-                result['graph_connection'] = f'{graph_connection}',
+                # No trailing comma: one made this a tuple, sent to the browser as ["True"].
+                result['graph_connection'] = f'{graph_connection}'
                 result['connection_from'] = 'backendAPI'
                 logger.log_struct(result, "INFO")
                 # Only the admin app reads the URI and database details. Any
