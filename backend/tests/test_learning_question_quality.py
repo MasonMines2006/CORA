@@ -71,5 +71,21 @@ class QuestionQualityRulesTest(unittest.TestCase):
         self.assert_has_option_rules(prompt)
 
 
+class BeginnerLearningTest(QuestionQualityRulesTest):
+    def test_easy_questions_test_understanding_before_numeric_recall(self):
+        prompt = self.run_with(GeneratedQuiz.model_validate({"questions": [QUESTION]}),
+            lambda: generation.generate_quiz("Reactor", "easy", 1, "excerpt", model="m"))
+        self.assertIn("Do not ask for memorized numerical", prompt)
+        self.assertIn("concept itself", prompt)
+
+    def test_lesson_begins_with_the_concept_before_specific_limits(self):
+        lesson = GeneratedLesson.model_validate(
+            {"core_idea": "a", "how_it_works": "b", "application": "c", "quick_check": QUESTION})
+        prompt = self.run_with(lesson, lambda: generation.generate_lesson("Reactor", "excerpt", model="m"))
+        self.assertIn("Define the concept itself", prompt)
+        self.assertIn("separate Markdown list item", prompt)
+        self.assertIn("not numerical recall", prompt)
+
+
 if __name__ == "__main__":
     unittest.main()

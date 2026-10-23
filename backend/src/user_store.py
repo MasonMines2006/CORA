@@ -201,6 +201,14 @@ def list_mastery(learner_id: str) -> dict[str, dict]:
     }
 
 
+def _learning_cache_hash(content_type: str, source_hash: str) -> str:
+    # A teaching-prompt revision needs fresh lessons/quizzes even when the source
+    # text is unchanged. Keep existing flashcard ids and caches intact.
+    if content_type in ("lesson", "quiz"):
+        return f"concept-first-v2:{source_hash}"
+    return source_hash
+
+
 def get_cached_learning_content(
     concept_id: str,
     content_type: str,
@@ -216,7 +224,7 @@ def get_cached_learning_content(
                 WHERE concept_id = %s AND content_type = %s
                   AND difficulty = %s AND source_hash = %s;
                 """,
-                (concept_id, content_type, difficulty, source_hash),
+                (concept_id, content_type, difficulty, _learning_cache_hash(content_type, source_hash)),
             )
             row = cur.fetchone()
     return row[0] if row else None
@@ -239,7 +247,7 @@ def cache_learning_content(
                 ON CONFLICT (concept_id, content_type, difficulty, source_hash)
                 DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW();
                 """,
-                (concept_id, content_type, difficulty, source_hash, Jsonb(payload)),
+                (concept_id, content_type, difficulty, _learning_cache_hash(content_type, source_hash), Jsonb(payload)),
             )
         conn.commit()
 

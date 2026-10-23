@@ -57,8 +57,13 @@ async def generate_lesson(concept_name: str, context: str, *, model: str) -> Gen
             HumanMessage(
                 content=f"""
 Create a four-beat guided lesson about {concept_name}:
-1. core_idea: a concise explanation of the central concept.
+1. core_idea: Define the concept itself in plain language before discussing its
+   facility-specific limits, procedures, coefficients, or equipment settings. Explain
+   what it is and why it matters using only supported excerpts. If the excerpts only
+   cover a specialized aspect, say that explicitly instead of presenting that aspect
+   as the definition of the whole concept.
 2. how_it_works: a step-by-step explanation of how it works, as the excerpts describe it.
+   Put each step in a separate Markdown list item, with a newline between steps.
 3. application: show where the concept appears in the specific systems, procedures,
    instruments, limits, or worked examples documented in the excerpts. Any excerpt
    that describes a concrete setting counts as support, even if it never uses the word
@@ -66,6 +71,7 @@ Create a four-beat guided lesson about {concept_name}:
    excerpts do not describe a specific application.
 4. quick_check: one multiple-choice comprehension question with exactly four distinct
    options, a zero-based answer_index, and a short source-grounded explanation.
+   Test the central idea, not numerical recall or memorization of facility settings.
 
 {OPTION_RULES}
 
@@ -94,7 +100,13 @@ async def generate_quiz(
         raise ValueError("No source material is available for this concept")
 
     difficulty_guidance = {
-        "easy": "Test direct recognition of one clearly stated fact or relationship.",
+        "easy": (
+            "Test understanding of the concept itself: its purpose, a basic cause and effect, "
+            "or a simple distinction stated in the excerpts. Do not ask for memorized numerical "
+            "coefficients, thresholds, settings, or table entries. Do not require calculations. "
+            "Explain necessary terminology in the question. If the excerpts only cover a "
+            "specialized aspect, make that scope explicit and ask about its purpose."
+        ),
         "medium": "Require connecting two ideas stated in the excerpts.",
         "hard": "Require applying or distinguishing ideas across multiple excerpts without relying on trivia.",
     }[difficulty]
