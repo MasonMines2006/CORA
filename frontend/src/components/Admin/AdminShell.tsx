@@ -45,14 +45,14 @@ const SECTIONS: NavSection[] = [
       {
         label: 'Enrollment & invites',
         hint: 'Who can sign up',
-        to: '/admin/users#enrollment',
+        to: '/admin/enrollment',
         icon: HiOutlineUserPlus,
         page: 'enrollment',
       },
       {
         label: 'People',
         hint: 'Roles, resets, unlocks',
-        to: '/admin/users#people',
+        to: '/admin/users',
         icon: HiOutlineUserGroup,
         page: 'people',
       },

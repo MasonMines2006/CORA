@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import UsersAdmin from './UsersAdmin';
+import UsersAdmin, { UsersView } from './UsersAdmin';
 
 // vi.mock is hoisted above everything else in the file, so the fakes it uses
 // must be created with vi.hoisted (otherwise they don't exist yet).
@@ -43,10 +43,10 @@ const ADA = {
 };
 const ME = { ...ADA, id: 1, email: 'me@school.edu', name: 'Me', role: 'admin' };
 
-function renderPage() {
+function renderPage(view: UsersView = 'people') {
   return render(
     <MemoryRouter>
-      <UsersAdmin />
+      <UsersAdmin view={view} />
     </MemoryRouter>
   );
 }
@@ -72,7 +72,7 @@ describe('UsersAdmin', () => {
       invites: [{ email: 'cy@school.edu', role: 'ta', token: 'tok-cy', expires_at: '2026-10-26T00:00:00+00:00' }],
       skipped: ['ada@school.edu'],
     });
-    renderPage();
+    renderPage('enrollment');
 
     fireEvent.change(await screen.findByLabelText(/emails to invite/i), {
       target: { value: 'cy@school.edu\nada@school.edu' },
@@ -149,7 +149,7 @@ describe('UsersAdmin', () => {
 
   it('turns open enrollment on', async () => {
     api.setEnrollment.mockResolvedValue(true);
-    renderPage();
+    renderPage('enrollment');
 
     fireEvent.click(await screen.findByRole('switch', { name: /open enrollment/i }));
 

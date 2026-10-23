@@ -6,7 +6,7 @@
  * - People: change role, issue a password-reset link, deactivate/reactivate.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   AdminUser,
   AuthApiError,
@@ -32,7 +32,12 @@ import UsersTable from './UsersTable';
 type Load = 'loading' | 'ready' | 'error';
 const ADMIN_ROLES = ['admin', 'test_full'];
 
-const UsersAdmin: React.FC = () => {
+/** Which half of user management this page shows. Each has its own URL and sidebar item. */
+export type UsersView = 'people' | 'enrollment';
+
+const TITLES: Record<UsersView, string> = { people: 'People', enrollment: 'Enrollment & invites' };
+
+const UsersAdmin = ({ view = 'people' }: { view?: UsersView }) => {
   const session = useSession();
   const [load, setLoad] = useState<Load>('loading');
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -56,16 +61,6 @@ const UsersAdmin: React.FC = () => {
   useEffect(() => {
     refresh();
   }, [refresh]);
-
-  // React Router doesn't scroll to #enrollment / #people on its own. Wait until
-  // the page has loaded, or the People section is still too short to land on.
-  const location = useLocation();
-  useEffect(() => {
-    if (load !== 'ready' || !location.hash) {
-      return;
-    }
-    document.getElementById(location.hash.slice(1))?.scrollIntoView?.({ block: 'start' });
-  }, [load, location.hash]);
 
   /** Run an admin action; show the server's message if it refuses. */
   const act = async (action: () => Promise<unknown>) => {
@@ -98,9 +93,14 @@ const UsersAdmin: React.FC = () => {
   }
 
   return (
-    <AdminShell current={location.hash === '#people' ? 'people' : 'enrollment'}>
+    <AdminShell current={view}>
       <div className='mx-auto max-w-5xl space-y-6 px-6 py-8 font-body'>
-        <h1 className='font-display text-[30px] font-bold tracking-tight'>Users</h1>
+        <div className='flex flex-wrap items-center justify-between gap-4'>
+          <h1 className='font-display text-[30px] font-bold tracking-tight'>{TITLES[view]}</h1>
+          {view === 'enrollment' && (
+            <EnrollmentSwitch isOpen={openEnrollment} disabled={load !== 'ready'} onToggle={toggleEnrollment} />
+          )}
+        </div>
 
         {load === 'loading' && <p className='text-slate-500'>Loading people…</p>}
         {load === 'error' && (
@@ -125,49 +125,35 @@ const UsersAdmin: React.FC = () => {
           </p>
         )}
 
-        {/* The sidebar links to these two sections by id. */}
-        <section id='enrollment' aria-labelledby='enrollment-heading' className='scroll-mt-6 space-y-4'>
-          <div className='flex flex-wrap items-center justify-between gap-4'>
-            <h2 id='enrollment-heading' className='font-display text-[22px] font-bold'>
-              Enrollment & invites
-            </h2>
-            <EnrollmentSwitch isOpen={openEnrollment} disabled={load !== 'ready'} onToggle={toggleEnrollment} />
-          </div>
-          {load === 'ready' && (
-            <>
-              <InvitePanel onCreated={refresh} />
-              {invites.length > 0 && <PendingInvites invites={invites} />}
-            </>
-          )}
-        </section>
+        {load === 'ready' && view === 'enrollment' && (
+          <>
+            <InvitePanel onCreated={refresh} />
+            {invites.length > 0 && <PendingInvites invites={invites} />}
+          </>
+        )}
 
-        <section id='people' aria-labelledby='people-heading' className='scroll-mt-6 space-y-4'>
-          <h2 id='people-heading' className='font-display text-[22px] font-bold'>
-            People
-          </h2>
-          {load === 'ready' && (
-            <>
-              {resetLink && (
-                <section className='rounded-[16px] border border-amber-300 bg-amber-50 p-5'>
-                  <p className='text-[14px] text-slate-700'>
-                    Reset link for <strong>{resetLink.email}</strong>. Send it to them; it works once, for 24 hours.
-                  </p>
-                  <div className='mt-2'>
-                    <CopyField label={`Reset link for ${resetLink.email}`} value={linkUrl('reset', resetLink.token)} />
-                  </div>
-                </section>
-              )}
-              <UsersTable
-                users={users}
-                myId={session.user?.id}
-                onRoleChange={changeRole}
-                onActiveChange={changeActive}
-                onResetLink={makeResetLink}
-                onUnlock={unlock}
-              />
-            </>
-          )}
-        </section>
+        {load === 'ready' && view === 'people' && (
+          <>
+            {resetLink && (
+              <section className='rounded-[16px] border border-amber-300 bg-amber-50 p-5'>
+                <p className='text-[14px] text-slate-700'>
+                  Reset link for <strong>{resetLink.email}</strong>. Send it to them; it works once, for 24 hours.
+                </p>
+                <div className='mt-2'>
+                  <CopyField label={`Reset link for ${resetLink.email}`} value={linkUrl('reset', resetLink.token)} />
+                </div>
+              </section>
+            )}
+            <UsersTable
+              users={users}
+              myId={session.user?.id}
+              onRoleChange={changeRole}
+              onActiveChange={changeActive}
+              onResetLink={makeResetLink}
+              onUnlock={unlock}
+            />
+          </>
+        )}
       </div>
     </AdminShell>
   );
@@ -218,5 +204,8 @@ const PendingInvites: React.FC<{ invites: PendingInvite[] }> = ({ invites }) => 
     </ul>
   </section>
 );
+
+/** /admin/enrollment: the guard takes a component with no props, so wrap the view here. */
+export const EnrollmentAdmin = () => <UsersAdmin view='enrollment' />;
 
 export default UsersAdmin;

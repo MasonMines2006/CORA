@@ -5,7 +5,7 @@ import SignInPage from './components/Auth/SignInPage';
 import JoinPage from './components/Auth/JoinPage';
 import ResetPage from './components/Auth/ResetPage';
 import ChangePasswordPage from './components/Auth/ChangePasswordPage';
-import UsersAdmin from './components/admin-users/UsersAdmin';
+import UsersAdmin, { EnrollmentAdmin } from './components/admin-users/UsersAdmin';
 import Home from './Home';
 import Landing from './components/Landing/Landing';
 import StudentApp from './components/Student/StudentApp';
@@ -24,6 +24,10 @@ const App = () => {
       <Route
         path='/admin/users'
         element={SKIP_AUTH ? <UsersAdmin /> : <AuthenticationGuard component={UsersAdmin} />}
+      />
+      <Route
+        path='/admin/enrollment'
+        element={SKIP_AUTH ? <EnrollmentAdmin /> : <AuthenticationGuard component={EnrollmentAdmin} />}
       />
       {/* In-house sign-in (backend/src/local_auth). */}
       <Route path='/signin' element={<SignInPage />} />

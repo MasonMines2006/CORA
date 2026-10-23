@@ -49,10 +49,7 @@ describe('AdminMaterials', () => {
   it('sits in the admin shell, which links to enrollment and people', async () => {
     renderPage();
     expect(await screen.findByText('New topic.pdf')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Enrollment & invites/ })).toHaveAttribute(
-      'href',
-      '/admin/users#enrollment'
-    );
+    expect(screen.getByRole('link', { name: /^Enrollment & invites/ })).toHaveAttribute('href', '/admin/enrollment');
     expect(screen.getByRole('link', { name: /^Materials/ })).toHaveAttribute('aria-current', 'page');
   });
 

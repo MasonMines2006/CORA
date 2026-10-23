@@ -20,11 +20,12 @@ test.describe('Users', () => {
   test.beforeEach(async ({ page }) => {
     await signInAs(page, admin);
     await page.goto('/admin/users');
-    await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
   });
 
   test('invite a student: the link appears, and it signs them up', async ({ page, browser }) => {
     const email = testEmail('invited-by-ui');
+    await page.goto('/admin/enrollment');
 
     await page.getByLabel('Emails to invite').fill(email);
     await page.getByLabel('Invite as').selectOption('student');
@@ -91,6 +92,7 @@ test.describe('Users', () => {
   });
 
   test('the open-enrollment switch turns self sign-up on and off', async ({ page, request }) => {
+    await page.goto('/admin/enrollment');
     const enrollment = page.getByRole('switch', { name: 'Open enrollment' });
     const before = (await enrollment.getAttribute('aria-checked')) === 'true';
     try {
