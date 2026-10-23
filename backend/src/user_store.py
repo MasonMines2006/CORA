@@ -90,7 +90,7 @@ def ensure_learning_tables() -> None:
 
                 CREATE TABLE IF NOT EXISTS learning_content_cache (
                     concept_id TEXT NOT NULL,
-                    content_type TEXT NOT NULL CHECK (content_type IN ('lesson', 'quiz')),
+                    content_type TEXT NOT NULL CHECK (content_type IN ('lesson', 'quiz', 'cards')),
                     difficulty TEXT NOT NULL DEFAULT '',
                     source_hash TEXT NOT NULL,
                     payload JSONB NOT NULL,
@@ -121,6 +121,19 @@ def ensure_learning_tables() -> None:
 
                 CREATE INDEX IF NOT EXISTS guest_chat_usage_window_idx
                     ON guest_chat_usage (window_started_at);
+                """
+            )
+            # Tables created before Review existed only allow 'lesson' and 'quiz',
+            # and CREATE TABLE IF NOT EXISTS never updates an existing table. Swap
+            # the check so Review can cache its 'cards' decks. Safe to run on every
+            # start: it drops and re-adds the same constraint.
+            cur.execute(
+                """
+                ALTER TABLE learning_content_cache
+                    DROP CONSTRAINT IF EXISTS learning_content_cache_content_type_check;
+                ALTER TABLE learning_content_cache
+                    ADD CONSTRAINT learning_content_cache_content_type_check
+                    CHECK (content_type IN ('lesson', 'quiz', 'cards'));
                 """
             )
         conn.commit()
