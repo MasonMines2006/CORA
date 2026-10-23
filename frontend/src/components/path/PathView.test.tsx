@@ -112,4 +112,9 @@ describe('PathView', () => {
     fireEvent.click(within(rail).getByRole('button', { name: 'Review now' }));
     expect(props.onReview).toHaveBeenCalled();
   });
+  it('does not promise the bounded graph contains every published concept', () => {
+    renderPath({ status: 'ready', data: { ...data, course: { ...data.course, concepts: 1231 } } });
+    expect(screen.queryByRole('button', { name: 'See them all in the course graph' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Explore the course graph' })).toBeInTheDocument();
+  });
 });

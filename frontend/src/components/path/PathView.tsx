@@ -89,7 +89,7 @@ const PathBody = ({ data, ...props }: PathViewProps & { data: LearningDashboard 
           Showing the <span className='tabular'>{data.concepts.length}</span> most-connected of{' '}
           <span className='tabular'>{data.course.concepts}</span> published concepts.{' '}
           <button type='button' onClick={props.onGraph} className='font-semibold text-teal-700 hover:underline'>
-            See them all in the course graph
+            Explore the course graph
           </button>
         </p>
       )}

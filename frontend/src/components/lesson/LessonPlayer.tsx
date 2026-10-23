@@ -7,6 +7,7 @@ import FocusLayout from '../shell/FocusLayout';
 import Button from '../ui-kit/Button';
 import SegmentBar from '../ui-kit/SegmentBar';
 import AskRail from './AskRail';
+import PublishedSources from './PublishedSources';
 import { beatLabel, stepQuestions } from './lessonModel';
 import { LessonFailed, LessonSkeleton } from './LessonStates';
 import QuickCheck from './QuickCheck';
@@ -136,23 +137,7 @@ const LessonPlayer = ({ conceptId, initialBeat, onClose, onAsk, onQuiz, onLoaded
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{beat.content}</ReactMarkdown>
                 </div>
               )}
-              {lesson.sources.length > 0 && (
-                <figure className='mt-8'>
-                  <figcaption className='text-[12px] font-semibold uppercase tracking-wider text-slate-500'>
-                    Written from
-                  </figcaption>
-                  <ul className='mt-2 flex flex-wrap gap-2'>
-                    {lesson.sources.map((source) => (
-                      <li
-                        key={source}
-                        className='rounded-[8px] border border-red-100 bg-red-50 px-2 py-1 font-code text-[12px] text-red-700'
-                      >
-                        {source}
-                      </li>
-                    ))}
-                  </ul>
-                </figure>
-              )}
+              <PublishedSources conceptId={conceptId} sources={lesson.sources} />
             </article>
           )}
         </main>

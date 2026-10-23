@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getLearningLesson, LearningLesson, saveLessonProgress } from '../../API/Index';
+import { getLearningLesson, getLearningSources, LearningLesson, saveLessonProgress } from '../../API/Index';
 import LessonPlayer from './LessonPlayer';
 
-vi.mock('../../API/Index', () => ({ getLearningLesson: vi.fn(), saveLessonProgress: vi.fn() }));
+vi.mock('../../API/Index', () => ({
+  getLearningLesson: vi.fn(),
+  getLearningSources: vi.fn(),
+  saveLessonProgress: vi.fn(),
+}));
 
 const lesson: LearningLesson = {
   concept: { id: 'period', name: 'Reactor period', chunk_count: 9, document_count: 2, connectivity: 3, sources: [] },
@@ -89,5 +93,17 @@ describe('LessonPlayer', () => {
     await screen.findByRole('heading', { name: 'What is the reactor period?' });
     fireEvent.click(screen.getByRole('button', { name: /most common mistake about Reactor period/ }));
     expect(props.onAsk).toHaveBeenCalledWith('What is the most common mistake about Reactor period?', 'period');
+  });
+  it('opens the published source passage from a lesson and can return to the same step', async () => {
+    vi.mocked(getLearningSources).mockResolvedValue({
+      concept: lesson.concept,
+      passages: [{ id: 'p1', source: 'RTM.pdf', text: 'Published definition of the reactor period.' }],
+    });
+    renderLesson();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open source RTM.pdf' }));
+    expect(await screen.findByText('Published definition of the reactor period.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close sources' }));
+    expect(screen.queryByText('Published definition of the reactor period.')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What is the reactor period?' })).toBeInTheDocument();
   });
 });

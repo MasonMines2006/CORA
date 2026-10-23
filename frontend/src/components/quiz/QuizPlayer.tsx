@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LearningQuiz } from '../../API/Index';
 import { ModeActions } from '../shell/types';
 import FocusLayout from '../shell/FocusLayout';
 import Button from '../ui-kit/Button';
 import InlineError from '../ui-kit/InlineError';
 import SegmentBar from '../ui-kit/SegmentBar';
+import PublishedSources from '../lesson/PublishedSources';
 import FeedbackSheet from './FeedbackSheet';
 import OptionGroup from './OptionGroup';
 import { OptionLook } from './OptionKey';
@@ -38,6 +39,9 @@ const CAPITALISED = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 const QuizPlayer = ({ conceptId, onClose, onAsk, onGuide, onLoaded, onFinished, onSignIn }: QuizPlayerProps) => {
   const { load, quiz, state, dispatch, startedAt, regenerate } = useQuizSession(conceptId);
   const question = quiz?.questions[state.index];
+  const [helpQuestionId, setHelpQuestionId] = useState<string | null>(null);
+  const helpId = `quiz-help-${quiz?.quiz_id ?? 'loading'}`;
+  const showingHelp = helpQuestionId === question?.id;
   // When the question changes, move focus to it so keyboard and screen-reader users start there.
   const questionHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -113,7 +117,13 @@ const QuizPlayer = ({ conceptId, onClose, onAsk, onGuide, onLoaded, onFinished, 
       )}
       <div className='flex items-center gap-3'>
         {state.phase === 'answering' && (
-          <Button variant='ghost' size='lg' onClick={() => askAbout(`Help me understand: ${question.question}`)}>
+          <Button
+            variant='ghost'
+            size='lg'
+            aria-expanded={showingHelp}
+            aria-controls={showingHelp ? helpId : undefined}
+            onClick={() => setHelpQuestionId(showingHelp ? null : question.id)}
+          >
             I don&apos;t know yet
           </Button>
         )}
@@ -214,6 +224,23 @@ const QuizPlayer = ({ conceptId, onClose, onAsk, onGuide, onLoaded, onFinished, 
               <kbd className='kbd'>{question.options.length}</kbd> to choose, <kbd className='kbd'>Enter</kbd> to{' '}
               {isFeedback ? 'continue' : 'go on'}
             </p>
+            {showingHelp && state.phase === 'answering' && (
+              <section
+                id={helpId}
+                aria-label='Review before answering'
+                className='mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4'
+              >
+                <h2 className='font-semibold'>Review before answering</h2>
+                <p className='mt-2 text-sm'>
+                  Open a published source below and look for the idea the question asks about. Your answers stay in this
+                  quiz while you review.
+                </p>
+                <Button variant='secondary' className='mt-3' onClick={() => setHelpQuestionId(null)}>
+                  Keep answering
+                </Button>
+              </section>
+            )}
+            <PublishedSources conceptId={conceptId} sources={quiz.sources} />
             {state.phase === 'answering' && state.index === 0 && (
               <p className='mt-2 text-[13px] text-slate-500'>You&apos;ll see how you did after the last question.</p>
             )}

@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateLearningQuiz, gradeLearningQuiz, LearningQuiz, QuizGrade } from '../../API/Index';
 import QuizPlayer from './QuizPlayer';
 
-vi.mock('../../API/Index', () => ({ generateLearningQuiz: vi.fn(), gradeLearningQuiz: vi.fn() }));
+vi.mock('../../API/Index', () => ({
+  generateLearningQuiz: vi.fn(),
+  getLearningSources: vi.fn(),
+  gradeLearningQuiz: vi.fn(),
+}));
 
 const quiz: LearningQuiz = {
   quiz_id: 'q-1',
@@ -124,10 +128,17 @@ describe('QuizPlayer', () => {
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
   });
 
-  it('routes "I don’t know yet" to Ask about the question', async () => {
+  it('offers source help in the quiz without losing the selected answer', async () => {
     const props = renderPlayer();
     await screen.findByRole('radiogroup');
+    fireEvent.click(screen.getByRole('radio', { name: /−80 s/ }));
     fireEvent.click(screen.getByRole('button', { name: /i don.t know yet/i }));
-    expect(props.onAsk).toHaveBeenCalledWith(expect.stringContaining(quiz.questions[0].question), 'period');
+    expect(props.onAsk).not.toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: 'Review before answering' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /−80 s/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep answering' }));
+    expect(screen.queryByRole('region', { name: 'Review before answering' })).not.toBeInTheDocument();
+    fireEvent.click(nextButton());
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
   });
 });
