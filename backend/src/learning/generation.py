@@ -13,6 +13,22 @@ knowledge. If the excerpts do not support a requested detail, state that limitat
 plainly. Keep the language appropriate for an undergraduate student of this material.
 """.strip()
 
+# Without these, the model sometimes lifted a lab table's column headers
+# ("Initial rod reactivity value (pcm)") into the options and marked one correct.
+OPTION_RULES = """
+Rules for every multiple-choice question:
+- Ask about a fact, relationship, or reason the excerpts state in full sentences.
+  Lab handouts often contain blank data sheets: tables of headers, symbols, and empty
+  cells for students to fill in. Never base a question on those, or on any table or
+  figure whose values are not given.
+- All four options must be the same kind of answer as the question asks for (all
+  values with units, all rod names, all causes, and so on). Never use a column header,
+  table label, figure caption, or placeholder text as an option.
+- Exactly one option is correct according to the excerpts. The other three must be
+  plausible but clearly wrong to a student who understood the material.
+- Make the question answerable without seeing the original document's layout.
+""".strip()
+
 
 def _learning_llm(model: str):
     # The caller picks the model from the learner's role (src/model_tiers.py),
@@ -50,6 +66,8 @@ Create a four-beat guided lesson about {concept_name}:
    excerpts do not describe a specific application.
 4. quick_check: one multiple-choice comprehension question with exactly four distinct
    options, a zero-based answer_index, and a short source-grounded explanation.
+
+{OPTION_RULES}
 
 SOURCE EXCERPTS BEGIN
 {context}
@@ -92,6 +110,8 @@ Create exactly {question_count} {difficulty} multiple-choice questions about
 Each question must have exactly four distinct options, one zero-based answer_index,
 and a short explanation supported by the excerpts. Avoid trick questions. Do not copy
 homework wording verbatim.
+
+{OPTION_RULES}
 
 SOURCE EXCERPTS BEGIN
 {context}
