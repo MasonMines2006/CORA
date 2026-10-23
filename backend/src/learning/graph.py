@@ -492,6 +492,39 @@ def resolve_concepts(graph: Neo4jGraph, text: str, limit: int = 5) -> list[dict]
     return [{"id": row["id"], "name": row["name"]} for row in rows]
 
 
+# The Ask agent's search tool: the closest published passages to a query, from
+# the same chunk vector index the classic chat uses. Asks for extra candidates
+# because draft passages are filtered out after the index ranks them.
+_AGENT_PASSAGES_QUERY = """
+CALL db.index.vector.queryNodes('vector', $candidates, $embedding) YIELD node AS chunk, score
+MATCH (chunk)-[:PART_OF]->(document:Document)
+WHERE """ + published_document("document") + """
+RETURN document.fileName AS file_name, chunk.text AS text, score
+ORDER BY score DESC
+LIMIT $limit
+"""
+
+
+def search_passages(graph: Neo4jGraph, query: str, limit: int = 6) -> list[dict]:
+    """Top published passages for a query, with their file names."""
+    question = query.strip()
+    if not question:
+        return []
+    rows = graph.query(
+        _AGENT_PASSAGES_QUERY,
+        params={
+            "embedding": _question_embedder().embed_query(question),
+            "candidates": limit * 5,
+            "limit": limit,
+        },
+    )
+    return [
+        {"file_name": str(row["file_name"]), "text": restore_symbol_font(str(row.get("text") or ""))}
+        for row in rows
+        if str(row.get("text") or "").strip()
+    ]
+
+
 def get_concept_network(graph: Neo4jGraph, limit: int = 120) -> dict[str, list[dict]]:
     """Return a bounded entity-only network suitable for interactive exploration."""
     rows = graph.query(

@@ -5,10 +5,11 @@ import logging
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 
-from src.auth import get_learner
+from src.auth import get_chat_learner, get_learner
 from src.learning.generation import generate_lesson, generate_quiz
-from src.model_tiers import cache_variant, learning_model_for
+from src.model_tiers import GuestModelNotConfigured, cache_variant, chat_model_for, learning_model_for
 from src.learning.graph import (
     get_concept,
     get_concept_neighbourhood,
@@ -20,6 +21,7 @@ from src.learning.graph import (
     get_course_stats,
     list_concepts,
     resolve_concepts,
+    search_passages,
 )
 from src.learning.models import (
     GeneratedLesson,
@@ -105,6 +107,47 @@ async def resolve_concept_text(
     except Exception as exc:
         logger.exception("Could not resolve concept text")
         raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
+
+
+class AgentTurn(BaseModel):
+    role: str = Field(pattern="^(user|cora)$")
+    text: str = Field(max_length=4000)
+
+
+class AgentRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    history: list[AgentTurn] = Field(default_factory=list, max_length=20)
+
+
+@router.post("/agent")
+async def ask_agent(body: AgentRequest, learner: dict = Depends(get_chat_learner)):
+    """Ask, as a tool-calling tutor (src/learning/agent.py).
+
+    Same guest quota and server-chosen model as /chat_bot. Any failure is a 503,
+    and the browser then falls back to the classic /chat_bot answer.
+    """
+    from src.learning.agent import TOOLS, run_agent
+    from src.llm import get_llm
+    from src.api_response import create_api_response
+
+    try:
+        model_name = chat_model_for(learner.get("role"))
+        llm, _, _ = get_llm(model_name)
+        graph = get_learning_graph()
+        data = await asyncio.to_thread(
+            run_agent,
+            body.question,
+            [turn.model_dump() for turn in body.history],
+            model=llm.bind_tools(TOOLS),
+            search=lambda query: search_passages(graph, query),
+            resolve=lambda topic: resolve_concepts(graph, topic),
+        )
+    except GuestModelNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Ask is not available for guests right now.") from exc
+    except Exception as exc:
+        logger.exception("Ask agent failed")
+        raise HTTPException(status_code=503, detail="The tutor is unavailable") from exc
+    return create_api_response("Success", data=data)
 
 
 @router.get("/dashboard", response_model=LearningDashboard)
