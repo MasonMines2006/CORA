@@ -7,7 +7,12 @@ import {
   HiOutlineMagnifyingGlassMinus,
   HiOutlineMagnifyingGlassPlus,
 } from 'react-icons/hi2';
-import { getLearningNetwork, LearningNetworkNode, LearningNetworkRelationship } from '../../API/Index';
+import {
+  getLearningDashboard,
+  getLearningNetwork,
+  LearningNetworkNode,
+  LearningNetworkRelationship,
+} from '../../API/Index';
 import { nvlOptions } from '../../utils/Constants';
 import ExploreFilters from './ExploreFilters';
 import ExploreInspector from './ExploreInspector';
@@ -63,6 +68,7 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
   const nvlRef = useRef<NVL>(null);
   const graphOptions = useMemo(() => ({ ...nvlOptions, instanceId: 'student-course-map', disableTelemetry: true }), []);
 
+  const [courseTotal, setCourseTotal] = useState<number | null>(null);
   const [nodes, setNodes] = useState<LearningNetworkNode[]>([]);
   const [relationships, setRelationships] = useState<LearningNetworkRelationship[]>([]);
   const [status, setStatus] = useState<ExploreStatus>('loading');
@@ -76,6 +82,15 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
 
   useEffect(() => {
     const controller = new AbortController();
+    getLearningDashboard(controller.signal)
+      .then((dashboard) => {
+        if (!controller.signal.aborted) {
+          setCourseTotal(dashboard.course.concepts);
+        }
+      })
+      .catch(() => {
+        /* The map still works if course totals are unavailable. */
+      });
     getLearningNetwork(controller.signal)
       .then((network) => {
         setNodes(network.nodes);
@@ -189,7 +204,8 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
           See how the material connects
         </h1>
         <p className='mt-2 text-sm' style={{ color: TOKEN.muted }}>
-          Filter the map, then select a concept to inspect its role in the course.
+          Explore the most-connected concepts, then select one to inspect its role in the course. Search and filters
+          apply to the loaded sample, not every published concept.
         </p>
       </div>
 
@@ -215,7 +231,8 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
             {/* The count states that this is a filtered subset, so the map never
                 implies you are looking at the whole graph. */}
             <p className='text-xs' style={{ color: TOKEN.muted }}>
-              {status === 'ready' && `Showing ${filtered.nodes.length} of ${nodes.length} concepts`}
+              {status === 'ready' &&
+                `Showing ${filtered.nodes.length} of ${nodes.length} loaded concepts${courseTotal === null ? ' · course total unavailable' : ` · ${courseTotal} in the published course`}`}
               {status === 'loading' && 'Loading course relationships…'}
               {status === 'empty' && 'No concepts are available yet.'}
               {status === 'error' && errorMessage}
@@ -231,12 +248,20 @@ const StudentExplore: React.FC<StudentExploreProps> = ({ onOpenConcept, onPracti
                 <button
                   type='button'
                   style={scopeButtonStyle(scope === 'neighbourhood')}
+                  aria-pressed={scope === 'neighbourhood'}
+                  disabled={!selectedNodeId}
+                  title={!selectedNodeId ? 'Select a concept to see its neighbourhood' : undefined}
                   onClick={() => setScope('neighbourhood')}
                 >
                   Neighbourhood
                 </button>
-                <button type='button' style={scopeButtonStyle(scope === 'course')} onClick={() => setScope('course')}>
-                  Whole course
+                <button
+                  type='button'
+                  style={scopeButtonStyle(scope === 'course')}
+                  aria-pressed={scope === 'course'}
+                  onClick={() => setScope('course')}
+                >
+                  All loaded concepts
                 </button>
               </div>
               <button

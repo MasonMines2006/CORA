@@ -1,10 +1,14 @@
 import { forwardRef } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getLearningNetwork, getLearningSources, LearningNetworkNode } from '../../API/Index';
+import { getLearningNetwork, getLearningSources, getLearningDashboard, LearningNetworkNode } from '../../API/Index';
 import StudentExplore from './StudentExplore';
 
-vi.mock('../../API/Index', () => ({ getLearningNetwork: vi.fn(), getLearningSources: vi.fn() }));
+vi.mock('../../API/Index', () => ({
+  getLearningNetwork: vi.fn(),
+  getLearningSources: vi.fn(),
+  getLearningDashboard: vi.fn(),
+}));
 vi.mock('../../services/GetFiles', () => ({
   getServerSourceNodes: vi.fn().mockResolvedValue({ data: { status: 'Success', data: [] } }),
 }));
@@ -56,6 +60,9 @@ const graph = () => within(screen.getByTestId('graph'));
 
 describe('StudentExplore', () => {
   beforeEach(() => {
+    vi.mocked(getLearningDashboard).mockResolvedValue({
+      course: { concepts: 1231, documents: 17, passages: 282 },
+    } as never);
     vi.mocked(getLearningSources)
       .mockReset()
       .mockResolvedValue({
@@ -107,7 +114,12 @@ describe('StudentExplore', () => {
   it('states that the view is a filtered subset', async () => {
     render(<StudentExplore />);
     // Two of three concepts survive the default noise filter.
-    expect(await screen.findByText('Showing 2 of 3 concepts')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Showing 2 of 3 loaded concepts · 1231 in the published course')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Whole course' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All loaded concepts' })).toBeInTheDocument();
+    expect(screen.getByText(/Search and filters apply to the loaded sample/)).toBeInTheDocument();
   });
 
   it('filters by source document', async () => {
