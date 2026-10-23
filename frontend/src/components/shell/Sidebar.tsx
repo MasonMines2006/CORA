@@ -1,9 +1,9 @@
-import { HiOutlineArrowRightOnRectangle, HiOutlinePlus, HiOutlineShare } from 'react-icons/hi2';
+import { HiOutlineArrowRightOnRectangle, HiOutlineFolder, HiOutlinePlus, HiOutlineShare } from 'react-icons/hi2';
 import { StudentView } from '../Student/studentLocation';
 import Button from '../ui-kit/Button';
 import CoraMark from '../ui-kit/CoraMark';
 import { initialsFor, ShellAccount } from './account';
-import { STUDENT_NAV } from './navItems';
+import { NavItem, STUDENT_NAV } from './navItems';
 import SessionList from './SessionList';
 import { SessionSummary } from './types';
 
@@ -18,6 +18,15 @@ export interface SidebarProps {
   onNewSession: () => void;
   account: ShellAccount;
 }
+
+/**
+ * Smaller links under the four primary destinations. They are not in the
+ * phone tab bar, which stays at four; on phones they live in the menu.
+ */
+const SECONDARY_NAV: NavItem[] = [
+  { view: 'graph', label: 'Course graph', icon: HiOutlineShare },
+  { view: 'resources', label: 'Resources', icon: HiOutlineFolder },
+];
 
 const Logo = ({ onClick }: { onClick: () => void }) => (
   <button type='button' onClick={onClick} className='flex items-center gap-2.5' aria-label='CORA home: your path'>
@@ -89,17 +98,20 @@ const Sidebar = (props: SidebarProps) => {
             </button>
           );
         })}
-        <button
-          type='button'
-          onClick={() => onNavigate('graph')}
-          aria-current={active === 'graph' ? 'page' : undefined}
-          className={`flex min-h-[40px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[13.5px] ${
-            active === 'graph' ? 'bg-teal-50 text-teal-700' : 'text-slate-500 hover:bg-slate-50'
-          }`}
-        >
-          <HiOutlineShare className='h-[18px] w-[18px]' aria-hidden='true' />
-          Course graph
-        </button>
+        {SECONDARY_NAV.map(({ view, label, icon: Icon }) => (
+          <button
+            key={view}
+            type='button'
+            onClick={() => onNavigate(view)}
+            aria-current={view === active ? 'page' : undefined}
+            className={`flex min-h-[40px] w-full items-center gap-3 rounded-[12px] px-3 text-left text-[13.5px] ${
+              view === active ? 'bg-teal-50 text-teal-700' : 'text-slate-500 hover:bg-slate-50'
+            }`}
+          >
+            <Icon className='h-[18px] w-[18px]' aria-hidden='true' />
+            {label}
+          </button>
+        ))}
       </nav>
       <div className='scroll-thin mt-2 min-h-0 flex-1 overflow-y-auto border-t border-red-100 px-2 pb-3'>
         <h2 className='sr-only'>Recent sessions</h2>

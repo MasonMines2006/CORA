@@ -10,6 +10,7 @@ import { ShellAccount } from '../shell/account';
 import { SessionSummary } from '../shell/types';
 import PathView from '../path/PathView';
 import ProgressView from '../progress/ProgressView';
+import ResourcesView from '../resources/ResourcesView';
 import { useDashboard } from '../path/useDashboard';
 import Button from '../ui-kit/Button';
 import EmptyState from '../ui-kit/EmptyState';
@@ -221,6 +222,13 @@ const StudentLayout = () => {
 
       {location.view === 'progress' && (
         <ProgressView dashboard={dashboard} onRetry={reloadDashboard} account={account} onQuiz={modes.onQuiz} />
+      )}
+
+      {location.view === 'resources' && (
+        <ResourcesView
+          selectedDoc={location.doc}
+          onSelectDoc={(doc) => go({ view: 'resources', conceptId: '', doc })}
+        />
       )}
 
       {hasOpenedGraph && (

@@ -54,6 +54,14 @@ vi.mock('../ask/AskView', () => ({
   ),
 }));
 vi.mock('./ReviewSession', () => ({ default: () => <div>Review screen</div> }));
+vi.mock('../resources/ResourcesView', () => ({
+  default: ({ selectedDoc, onSelectDoc }: { selectedDoc?: string; onSelectDoc: (name?: string) => void }) => (
+    <div>
+      Resources screen {selectedDoc && <span>reading {selectedDoc}</span>}
+      <button onClick={() => onSelectDoc('Lab#5.pdf')}>Open Lab 5</button>
+    </div>
+  ),
+}));
 
 const renderAt = (url = '/student') =>
   render(
@@ -74,6 +82,19 @@ describe('StudentApp navigation', () => {
 
     fireEvent.click(sidebar().getByRole('button', { name: 'Ask' }));
     expect(screen.getByText('Ask screen')).toBeInTheDocument();
+  });
+
+  it('opens Resources from the sidebar and keeps the open document in the URL', () => {
+    renderAt();
+    fireEvent.click(sidebar().getByRole('button', { name: 'Resources' }));
+    expect(screen.getByText('Resources screen')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Lab 5' }));
+    expect(screen.getByText('reading Lab#5.pdf')).toBeInTheDocument();
+  });
+
+  it('opens a document on the Resources page from a link', () => {
+    renderAt('/student?view=resources&doc=Lab%235.pdf');
+    expect(screen.getByText('reading Lab#5.pdf')).toBeInTheDocument();
   });
 
   it('keeps old concept links working', () => {

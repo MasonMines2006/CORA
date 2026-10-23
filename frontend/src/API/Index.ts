@@ -479,4 +479,50 @@ export const gradeReviewCard = async (cardId: string, grade: ReviewGrade): Promi
   return response.data;
 };
 
+/** One published course document, as listed on the student Resources page. */
+export interface ResourceDocument {
+  /** The uploaded file's name, e.g. "Lab#5 - Control Rod Calibration.pdf". Also its id. */
+  file_name: string;
+  passage_count: number;
+  concept_count: number;
+}
+
+export interface ResourcePassage {
+  /** Position in the document, starting at 0. */
+  index: number;
+  text: string;
+}
+
+/** One page of a document's passages, in document order. */
+export interface ResourcePassagePage {
+  file_name: string;
+  /** How many passages the whole document has, so the reader knows whether to offer "Load more". */
+  total: number;
+  passages: ResourcePassage[];
+}
+
+/** Every published document, sorted by name. */
+export const getResources = async (signal?: AbortSignal): Promise<ResourceDocument[]> => {
+  const response = await api.get<ResourceDocument[]>('/learning/resources', { signal });
+  return response.data;
+};
+
+/**
+ * A slice of one document's passages. The file name goes in the query string
+ * (axios encodes it), because names contain "#", spaces and slashes.
+ * Answers 404 when the document is not published.
+ */
+export const getResourcePassages = async (
+  fileName: string,
+  offset: number,
+  limit: number,
+  signal?: AbortSignal
+): Promise<ResourcePassagePage> => {
+  const response = await api.get<ResourcePassagePage>('/learning/resources/passages', {
+    params: { file_name: fileName, offset, limit },
+    signal,
+  });
+  return response.data;
+};
+
 export default api;

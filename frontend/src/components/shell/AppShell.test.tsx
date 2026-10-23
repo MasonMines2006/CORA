@@ -40,6 +40,18 @@ describe('AppShell', () => {
     expect(props.onOpenSession).toHaveBeenCalledWith(expect.objectContaining({ id: 's-1' }));
   });
 
+  it('links to course Resources from the sidebar and marks it when open', () => {
+    const props = renderShell();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Resources' })[0]);
+    expect(props.onNavigate).toHaveBeenCalledWith('resources');
+  });
+
+  it('shows Resources as the current page while it is open', () => {
+    renderShell({ active: 'resources' });
+    const [sidebarNav] = screen.getAllByRole('navigation', { name: 'Primary' });
+    expect(within(sidebarNav).getByRole('button', { name: 'Resources' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('offers Sign in to a guest instead of a name', () => {
     const onSignIn = vi.fn();
     renderShell({ account: { isAuthenticated: false, onSignIn, onSignOut: vi.fn() } });

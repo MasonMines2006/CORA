@@ -9,7 +9,7 @@ describe('parseLocation', () => {
   });
 
   it('reads every view in the redesign', () => {
-    for (const view of ['path', 'ask', 'lesson', 'quiz', 'results', 'review', 'progress', 'graph']) {
+    for (const view of ['path', 'ask', 'lesson', 'quiz', 'results', 'review', 'progress', 'graph', 'resources']) {
       expect(parse(`view=${view}`).view).toBe(view);
     }
   });
@@ -49,6 +49,13 @@ describe('parseLocation', () => {
     expect(parse(`view=ask&session=${'a'.repeat(80)}`).session).toBeUndefined();
   });
 
+  it('reads the open document on the Resources page, and only there', () => {
+    expect(parse('view=resources&doc=Lab%235+-+Control+Rod.pdf').doc).toBe('Lab#5 - Control Rod.pdf');
+    expect(parse('view=ask&doc=Lab.pdf').doc).toBeUndefined();
+    expect(parse('view=resources&doc=').doc).toBeUndefined();
+    expect(parse(`view=resources&doc=${'a'.repeat(600)}`).doc).toBeUndefined();
+  });
+
   describe('links from before the redesign still land somewhere sensible', () => {
     it('sends old Home links to the Path', () => {
       expect(parse('view=home').view).toBe('path');
@@ -83,6 +90,13 @@ describe('toSearchParams', () => {
   it('keeps the concept for the modes that work on one', () => {
     expect(toSearchParams({ view: 'quiz', conceptId: 'Keff' }).toString()).toBe('view=quiz&concept=Keff');
     expect(toSearchParams({ view: 'ask', conceptId: 'Keff' }).toString()).toBe('view=ask&concept=Keff');
+  });
+
+  it('round-trips an open document on the Resources page', () => {
+    const params = toSearchParams({ view: 'resources', conceptId: 'Keff', doc: 'Lab#5 - Control Rod.pdf' });
+    expect(params.get('concept')).toBeNull();
+    expect(parseLocation(params)).toMatchObject({ view: 'resources', doc: 'Lab#5 - Control Rod.pdf' });
+    expect(toSearchParams({ view: 'review', conceptId: '', doc: 'Lab.pdf' }).toString()).toBe('view=review');
   });
 
   it('writes the step only for lessons and the session only for Ask', () => {
