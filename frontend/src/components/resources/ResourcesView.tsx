@@ -106,6 +106,11 @@ const ResourcesView = ({ selectedDoc, onSelectDoc }: ResourcesViewProps) => {
   const hasDocuments = documents.status === 'ready' && documents.data.length > 0;
   // Two columns only when there is something for the right-hand one to show.
   const isSplit = Boolean(selectedDoc) || hasDocuments;
+  // Whether the open document has its original PDF. False until the list loads,
+  // so a document opened from a link shows its text first, then the PDF.
+  const selectedHasFile =
+    documents.status === 'ready' &&
+    documents.data.some((document) => document.file_name === selectedDoc && document.has_file);
 
   return (
     <div className='mx-auto box-border max-w-[1120px] px-4 pb-10 pt-6 sm:px-8 lg:pt-10'>
@@ -115,7 +120,7 @@ const ResourcesView = ({ selectedDoc, onSelectDoc }: ResourcesViewProps) => {
           Everything published for this course
         </h1>
         <p className='mt-1 text-[14px] text-slate-500'>
-          The lab handouts and notes CORA learns from. Open one to read it passage by passage.
+          The lab handouts and notes CORA learns from. Open one to see the original, or read it passage by passage.
         </p>
       </header>
 
@@ -142,13 +147,18 @@ const ResourcesView = ({ selectedDoc, onSelectDoc }: ResourcesViewProps) => {
 
         {selectedDoc && (
           <div className='min-w-0'>
-            <ResourceReader key={selectedDoc} fileName={selectedDoc} onBack={() => onSelectDoc(undefined)} />
+            <ResourceReader
+              key={selectedDoc}
+              fileName={selectedDoc}
+              hasFile={selectedHasFile}
+              onBack={() => onSelectDoc(undefined)}
+            />
           </div>
         )}
         {!selectedDoc && hasDocuments && (
           <div className='hidden min-w-0 rounded-[16px] border border-red-100 bg-red-50 lg:block'>
             <EmptyState icon={<HiOutlineBookOpen className='h-6 w-6' />} title='Pick a document to read'>
-              Its passages appear here, in the order they appear in the document.
+              It opens here, as the original PDF or as text.
             </EmptyState>
           </div>
         )}

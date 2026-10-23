@@ -485,6 +485,8 @@ export interface ResourceDocument {
   file_name: string;
   passage_count: number;
   concept_count: number;
+  /** True when the original uploaded file (the real PDF) is on the server, so it can be shown. */
+  has_file: boolean;
 }
 
 export interface ResourcePassage {
@@ -520,6 +522,24 @@ export const getResourcePassages = async (
 ): Promise<ResourcePassagePage> => {
   const response = await api.get<ResourcePassagePage>('/learning/resources/passages', {
     params: { file_name: fileName, offset, limit },
+    signal,
+  });
+  return response.data;
+};
+
+/**
+ * The original uploaded file (e.g. the PDF) of one published document, as a Blob.
+ *
+ * Why not just put the URL in an <iframe src>? An iframe cannot send our
+ * Authorization / X-Guest-Id headers, so the server would answer 401. Fetching
+ * through `api` adds them; the caller then turns the Blob into an object URL
+ * (URL.createObjectURL) for the iframe, and must revoke it when done.
+ * Answers 404 when the document is not published or its file is missing.
+ */
+export const getResourceFile = async (fileName: string, signal?: AbortSignal): Promise<Blob> => {
+  const response = await api.get<Blob>('/learning/resources/file', {
+    params: { file_name: fileName },
+    responseType: 'blob',
     signal,
   });
   return response.data;

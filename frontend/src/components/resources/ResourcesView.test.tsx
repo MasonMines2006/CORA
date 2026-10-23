@@ -1,18 +1,25 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getResourcePassages, getResources, ResourceDocument } from '../../API/Index';
+import { getResourceFile, getResourcePassages, getResources, ResourceDocument } from '../../API/Index';
 import ResourcesView from './ResourcesView';
 
 vi.mock('../../API/Index', () => ({
   getResources: vi.fn(),
   getResourcePassages: vi.fn(),
+  getResourceFile: vi.fn(),
 }));
 
 const DOCUMENTS: ResourceDocument[] = [
-  { file_name: 'Lab#5 - Control Rod Calibration.pdf', passage_count: 3, concept_count: 34 },
-  { file_name: 'Reactor Kinetics Notes.pdf', passage_count: 1, concept_count: 1 },
+  // No original file for these two, so the reader shows the text straight away.
+  { file_name: 'Lab#5 - Control Rod Calibration.pdf', passage_count: 3, concept_count: 34, has_file: false },
+  { file_name: 'Reactor Kinetics Notes.pdf', passage_count: 1, concept_count: 1, has_file: false },
+  { file_name: 'Theory Manual - NE235.pdf', passage_count: 2, concept_count: 9, has_file: true },
 ];
+
+// jsdom has no object URLs, which the original-PDF frame needs.
+URL.createObjectURL = vi.fn(() => 'blob:http://localhost/theory');
+URL.revokeObjectURL = vi.fn();
 
 /** Stands in for StudentApp, which keeps the open document in the URL. */
 const Harness = ({ initialDoc }: { initialDoc?: string }) => {
@@ -26,6 +33,9 @@ describe('ResourcesView', () => {
   beforeEach(() => {
     vi.mocked(getResources).mockReset().mockResolvedValue(DOCUMENTS);
     vi.mocked(getResourcePassages).mockReset();
+    vi.mocked(getResourceFile)
+      .mockReset()
+      .mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
   });
 
   it('lists every published document with its counts, without the .pdf', async () => {
@@ -117,5 +127,41 @@ describe('ResourcesView', () => {
     vi.mocked(getResourcePassages).mockRejectedValue({ response: { status: 404 } });
     render(<Harness initialDoc='Withdrawn.pdf' />);
     expect(await screen.findByRole('alert')).toHaveTextContent('This document is no longer published');
+  });
+
+  it('shows the original PDF first when there is one, and switches to the text', async () => {
+    vi.mocked(getResourcePassages).mockResolvedValue({
+      file_name: DOCUMENTS[2].file_name,
+      total: 1,
+      passages: [{ index: 0, text: 'Neutron flux is...' }],
+    });
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole('button', { name: /theory manual/i }));
+
+    expect(await screen.findByTitle('Theory Manual - NE235 (original PDF)')).toBeInTheDocument();
+    expect(getResourceFile).toHaveBeenCalledWith(DOCUMENTS[2].file_name, expect.anything());
+    expect(screen.getByRole('link', { name: /open in new tab/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Neutron flux is...')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+    expect(await screen.findByText('Neutron flux is...')).toBeInTheDocument();
+    expect(screen.queryByTitle('Theory Manual - NE235 (original PDF)')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Text' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Original' }));
+    expect(await screen.findByTitle('Theory Manual - NE235 (original PDF)')).toBeInTheDocument();
+  });
+
+  it('shows only the text, with no toggle, when there is no original file', async () => {
+    vi.mocked(getResourcePassages).mockResolvedValue({
+      file_name: DOCUMENTS[1].file_name,
+      total: 1,
+      passages: [{ index: 0, text: 'Kinetics.' }],
+    });
+    render(<Harness initialDoc={DOCUMENTS[1].file_name} />);
+    expect(await screen.findByText('Kinetics.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Original' })).not.toBeInTheDocument();
+    expect(getResourceFile).not.toHaveBeenCalled();
   });
 });

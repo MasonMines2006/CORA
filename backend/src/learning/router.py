@@ -5,6 +5,7 @@ import logging
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from src.auth import get_chat_learner, get_learner
@@ -21,6 +22,7 @@ from src.learning.graph import (
     get_course_stats,
     list_concepts,
     get_resource_passages,
+    is_published_document,
     list_resources,
     resolve_concepts,
     search_passages,
@@ -44,6 +46,7 @@ from src.learning.models import (
     ConceptSuggestions,
     SourcePassage,
 )
+from src.learning.resource_files import existing_resource_file, media_type_for
 from src.learning.review_service import load_last_lesson, load_review_summary
 from src.learning.review_store import list_touched_concepts
 from src.learning.service import (
@@ -154,12 +157,54 @@ async def ask_agent(body: AgentRequest, learner: dict = Depends(get_chat_learner
 
 @router.get("/resources")
 async def resources(learner: dict = Depends(get_learner)):
-    """Every published document, for the student Resources page."""
+    """Every published document, for the student Resources page.
+
+    `has_file` tells the page whether the original file (the real PDF) is on
+    disk, so it only offers the "Original" view when there is one to show.
+    """
     try:
-        return await asyncio.to_thread(list_resources, get_learning_graph())
+        documents = await asyncio.to_thread(list_resources, get_learning_graph())
     except Exception as exc:
         logger.exception("Could not list resources")
         raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
+    return [
+        {**document, "has_file": existing_resource_file(document["file_name"]) is not None}
+        for document in documents
+    ]
+
+
+@router.get("/resources/file")
+async def resource_file(
+    file_name: str = Query(min_length=1, max_length=500),
+    learner: dict = Depends(get_learner),
+):
+    """The original uploaded file (e.g. the PDF) of one published document.
+
+    Two separate checks, both required:
+    1. Neo4j says the document is published. The files folder also holds
+       drafts such as answer keys, so "the file exists" proves nothing.
+    2. The name maps to a real file directly inside the files folder (no "..",
+       no slashes), so a crafted name cannot read anything else on the server.
+    Every failure is the same 404, so a guess cannot learn which check failed.
+    """
+    not_found = HTTPException(status_code=404, detail="That document is not available")
+    path = existing_resource_file(file_name)
+    if path is None:
+        raise not_found
+    try:
+        is_published = await asyncio.to_thread(is_published_document, get_learning_graph(), file_name)
+    except Exception as exc:
+        logger.exception("Could not check whether a resource is published")
+        raise HTTPException(status_code=503, detail="The knowledge graph is unavailable") from exc
+    if not is_published:
+        raise not_found
+    # "inline" asks the browser to show the PDF rather than download it.
+    return FileResponse(
+        path,
+        media_type=media_type_for(file_name),
+        filename=file_name,
+        content_disposition_type="inline",
+    )
 
 
 @router.get("/resources/passages")

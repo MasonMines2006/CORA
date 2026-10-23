@@ -562,6 +562,21 @@ RETURN size(texts) AS total,
 """
 
 
+# Is this one file name a published document? Guards the original-file route:
+# the files folder holds drafts (answer keys) too, so the disk alone is no check.
+_PUBLISHED_FILE_QUERY = """
+MATCH (document:Document {fileName: $file_name})
+WHERE """ + published_document("document") + """
+RETURN count(document) > 0 AS published
+"""
+
+
+def is_published_document(graph: Neo4jGraph, file_name: str) -> bool:
+    """True only when Neo4j has a published Document with exactly this fileName."""
+    rows = graph.query(_PUBLISHED_FILE_QUERY, params={"file_name": file_name})
+    return bool(rows and rows[0].get("published"))
+
+
 def list_resources(graph: Neo4jGraph) -> list[dict]:
     """Every published document with how many passages and concepts it has."""
     return [dict(row) for row in graph.query(_LIST_RESOURCES_QUERY)]

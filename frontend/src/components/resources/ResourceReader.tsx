@@ -5,13 +5,48 @@ import { httpStatus } from '../Student/loadError';
 import Button from '../ui-kit/Button';
 import InlineError from '../ui-kit/InlineError';
 import Skeleton from '../ui-kit/Skeleton';
+import OriginalDocument from './OriginalDocument';
 import { displayName, PASSAGE_PAGE_SIZE, passageCountLabel } from './resourcesModel';
 
 interface ResourceReaderProps {
   /** The full file name, exactly as the API knows it. */
   fileName: string;
+  /** True when the server has the original file (the real PDF), so the reader can show it. */
+  hasFile: boolean;
   onBack: () => void;
 }
+
+/** Which way the reader is showing the document: the real PDF, or our extracted passages. */
+type ReaderView = 'original' | 'text';
+
+interface ViewToggleProps {
+  view: ReaderView;
+  onChange: (view: ReaderView) => void;
+}
+
+const VIEW_LABELS: Record<ReaderView, string> = { original: 'Original', text: 'Text' };
+
+/** "Original | Text". Two toggle buttons; aria-pressed tells screen readers which one is on. */
+const ViewToggle = ({ view, onChange }: ViewToggleProps) => (
+  <div role='group' aria-label='Show the document as' className='mt-4 inline-flex rounded-full bg-slate-100 p-1'>
+    {(['original', 'text'] as const).map((option) => {
+      const isActive = option === view;
+      return (
+        <button
+          key={option}
+          type='button'
+          aria-pressed={isActive}
+          onClick={() => onChange(option)}
+          className={`rounded-full px-4 py-1.5 text-[13px] font-semibold ${
+            isActive ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          {VIEW_LABELS[option]}
+        </button>
+      );
+    })}
+  </div>
+);
 
 /** 'notFound' is its own state because "this was unpublished" needs different words than "try again". */
 type ReaderStatus = 'loading' | 'ready' | 'error' | 'notFound';
@@ -35,10 +70,16 @@ const PassageCard = ({ passage }: { passage: ResourcePassage }) => (
 );
 
 /**
- * One document's passages, in order, a page at a time. The parent keys this
+ * One document: its original PDF (when the server has the file) or its
+ * passages, in order, a page at a time. The parent keys this
  * component on the file name, so opening another document starts fresh.
  */
-const ResourceReader = ({ fileName, onBack }: ResourceReaderProps) => {
+const ResourceReader = ({ fileName, hasFile, onBack }: ResourceReaderProps) => {
+  // null means "the reader hasn't picked one": show the original when there is one.
+  // Derived this way (not set once on mount) because `hasFile` can arrive a moment
+  // after the reader opens, when the page was opened straight from a link.
+  const [chosenView, setChosenView] = useState<ReaderView | null>(null);
+  const view: ReaderView = hasFile ? (chosenView ?? 'original') : 'text';
   const [status, setStatus] = useState<ReaderStatus>('loading');
   const [passages, setPassages] = useState<ResourcePassage[]>([]);
   const [total, setTotal] = useState(0);
@@ -92,49 +133,61 @@ const ResourceReader = ({ fileName, onBack }: ResourceReaderProps) => {
       </h2>
       {status === 'ready' && <p className='tabular mt-1 text-[13px] text-slate-500'>{passageCountLabel(total)}</p>}
 
-      {status === 'loading' && <PassageSkeleton />}
-      {status === 'error' && (
-        <div className='mt-5'>
-          <InlineError title="Couldn't load this document" onRetry={() => setAttempt((count) => count + 1)}>
-            This is a problem reaching CORA, not with the document.
-          </InlineError>
-        </div>
-      )}
-      {status === 'notFound' && (
-        <div className='mt-5'>
-          <InlineError title='This document is no longer published'>
-            Your instructor may have replaced or withdrawn it. Pick another from the list.
-          </InlineError>
-        </div>
-      )}
-      {status === 'ready' && passages.length === 0 && (
-        <p className='mt-5 text-[14px] text-slate-500'>This document has no passages to show.</p>
-      )}
+      {hasFile && <ViewToggle view={view} onChange={setChosenView} />}
 
-      {passages.length > 0 && (
-        <ol className='mt-5 space-y-3'>
-          {passages.map((passage) => (
-            <li key={passage.index}>
-              <PassageCard passage={passage} />
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {hasLoadMoreFailed && (
+      {view === 'original' && (
         <div className='mt-4'>
-          <InlineError title="Couldn't load more passages" onRetry={loadMore} />
+          <OriginalDocument fileName={fileName} title={displayName(fileName)} />
         </div>
       )}
-      {status === 'ready' && passages.length < total && !hasLoadMoreFailed && (
-        <div className='mt-5 flex flex-wrap items-center gap-3'>
-          <Button variant='secondary' onClick={loadMore} disabled={isLoadingMore}>
-            {isLoadingMore ? 'Loading…' : 'Load more'}
-          </Button>
-          <span className='tabular text-[13px] text-slate-500'>
-            Showing {passages.length} of {total}
-          </span>
-        </div>
+
+      {view === 'text' && (
+        <>
+          {status === 'loading' && <PassageSkeleton />}
+          {status === 'error' && (
+            <div className='mt-5'>
+              <InlineError title="Couldn't load this document" onRetry={() => setAttempt((count) => count + 1)}>
+                This is a problem reaching CORA, not with the document.
+              </InlineError>
+            </div>
+          )}
+          {status === 'notFound' && (
+            <div className='mt-5'>
+              <InlineError title='This document is no longer published'>
+                Your instructor may have replaced or withdrawn it. Pick another from the list.
+              </InlineError>
+            </div>
+          )}
+          {status === 'ready' && passages.length === 0 && (
+            <p className='mt-5 text-[14px] text-slate-500'>This document has no passages to show.</p>
+          )}
+
+          {passages.length > 0 && (
+            <ol className='mt-5 space-y-3'>
+              {passages.map((passage) => (
+                <li key={passage.index}>
+                  <PassageCard passage={passage} />
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {hasLoadMoreFailed && (
+            <div className='mt-4'>
+              <InlineError title="Couldn't load more passages" onRetry={loadMore} />
+            </div>
+          )}
+          {status === 'ready' && passages.length < total && !hasLoadMoreFailed && (
+            <div className='mt-5 flex flex-wrap items-center gap-3'>
+              <Button variant='secondary' onClick={loadMore} disabled={isLoadingMore}>
+                {isLoadingMore ? 'Loading…' : 'Load more'}
+              </Button>
+              <span className='tabular text-[13px] text-slate-500'>
+                Showing {passages.length} of {total}
+              </span>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
