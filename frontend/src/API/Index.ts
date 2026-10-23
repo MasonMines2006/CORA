@@ -297,6 +297,20 @@ export interface QuizGrade {
   mastery: LearningMastery;
 }
 
+/** One earlier turn of an Ask session, as sent to the agent. */
+export interface AgentHistoryTurn {
+  role: 'user' | 'cora';
+  text: string;
+}
+
+/**
+ * Ask the tool-calling agent. It replies in the same envelope as /chat_bot
+ * (`{status, message, data: {message, info}}`), so askModel's parser reads both.
+ * This is a /learning route, so the credentials interceptor leaves the JSON body alone.
+ */
+export const askAgent = (question: string, history: AgentHistoryTurn[]) =>
+  api.post<unknown>('/learning/agent', { question, history });
+
 export const getLearningConcepts = async (signal?: AbortSignal): Promise<LearningConcept[]> => {
   const response = await api.get<LearningConcept[]>('/learning/concepts', { signal });
   return response.data;

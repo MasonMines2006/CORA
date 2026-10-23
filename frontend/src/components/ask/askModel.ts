@@ -1,13 +1,26 @@
+import type { AgentHistoryTurn } from '../../API/Index';
+import type { AskTurn } from './sessionStore';
+
 /*
  * Pure helpers for Ask (DESIGN.md 5.4): reading the chat endpoint's reply,
  * naming errors, and spotting which published concept a question is about.
  * No React here, so every rule is easy to test.
  */
 
-/** What one CORA reply turned out to be. */
+/** A next step the Ask agent suggests under its answer ("Start the Scram quiz"). */
+export interface AgentAction {
+  type: 'quiz' | 'lesson';
+  conceptId: string;
+  conceptName: string;
+}
+
+/**
+ * What one CORA reply turned out to be.
+ * `actions` is optional because replies saved in localStorage before the agent existed don't have it.
+ */
 export type ChatResult =
-  | { kind: 'answer'; text: string; sources: string[]; passageCount: number }
-  | { kind: 'notInMaterial'; text: string }
+  | { kind: 'answer'; text: string; sources: string[]; passageCount: number; actions?: AgentAction[] }
+  | { kind: 'notInMaterial'; text: string; actions?: AgentAction[] }
   | { kind: 'error'; message: string };
 
 export type ChatFailure = 'error' | 'rateLimited' | 'guestUnavailable';
@@ -17,6 +30,7 @@ interface ChatInfo {
   error?: unknown;
   grounded?: unknown;
   nodedetails?: { chunkdetails?: unknown };
+  actions?: unknown;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -28,8 +42,31 @@ const uniqueStrings = (value: unknown): string[] => {
   return [...new Set(value.filter((item): item is string => typeof item === 'string' && item.trim() !== ''))];
 };
 
+const ACTION_TYPES: AgentAction['type'][] = ['quiz', 'lesson'];
+
+const nonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
 /**
- * The /chat_bot body is `{status, message, data: {message, info: {sources, nodedetails, error}}}`.
+ * info.actions from /learning/agent: `[{type, concept_id, concept_name}]`.
+ * Anything malformed is skipped rather than failing the whole answer.
+ */
+const parseActions = (value: unknown): AgentAction[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((item): AgentAction[] => {
+    if (!isObject(item) || !ACTION_TYPES.includes(item.type as AgentAction['type'])) {
+      return [];
+    }
+    if (!nonEmptyString(item.concept_id) || !nonEmptyString(item.concept_name)) {
+      return [];
+    }
+    return [{ type: item.type as AgentAction['type'], conceptId: item.concept_id, conceptName: item.concept_name }];
+  });
+};
+
+/**
+ * The /chat_bot (and /learning/agent) body is `{status, message, data: {message, info: {sources, nodedetails, error}}}`.
  * It is external data, so every field is checked before use.
  */
 export const parseChatResponse = (body: unknown): ChatResult => {
@@ -43,15 +80,21 @@ export const parseChatResponse = (body: unknown): ChatResult => {
     return { kind: 'error', message: "Couldn't get an answer." };
   }
   const sources = uniqueStrings(info.sources);
+  const actions = parseActions(info.actions);
   // Retrieval always returns its closest passages, even for a question the course
   // never covers, so "sources came back" isn't proof. The server sets
   // info.grounded = false when the model said the material doesn't cover it
   // (backend/src/chat_grounding.py). Older servers don't send the flag.
-  if (sources.length === 0 || info.grounded === false) {
-    return { kind: 'notInMaterial', text: message };
+  // Exception: an agent reply that only starts something ("Quiz me on scrams")
+  // has actions but no sources. It did its job, so it is a normal answer.
+  const isActionOnly = sources.length === 0 && actions.length > 0;
+  if (!isActionOnly && (sources.length === 0 || info.grounded === false)) {
+    return { kind: 'notInMaterial', text: message, actions };
   }
   const chunks = isObject(info.nodedetails) ? info.nodedetails.chunkdetails : undefined;
-  return { kind: 'answer', text: message, sources, passageCount: Array.isArray(chunks) ? chunks.length : 0 };
+  // No sources means no passages to count, whatever retrieval sent back.
+  const hasPassages = sources.length > 0 && Array.isArray(chunks);
+  return { kind: 'answer', text: message, sources, passageCount: hasPassages ? chunks.length : 0, actions };
 };
 
 /** Turns an axios failure into the state the screen should show. */
@@ -66,6 +109,28 @@ export const classifyChatError = (error: unknown): { reason: ChatFailure; messag
     return { reason: 'guestUnavailable', message: serverText ?? 'Ask is not available for guests right now.' };
   }
   return { reason: 'error', message: "Couldn't reach CORA before the answer finished." };
+};
+
+/** How many earlier turns the agent sees. Older context costs tokens and rarely helps. */
+const MAX_HISTORY_TURNS = 8;
+
+/**
+ * The conversation so far, as the agent wants it: plain text, oldest first,
+ * capped at the last 8 turns. Replies still pending or that failed carry no
+ * useful text, so they are left out (the learner's question is kept).
+ */
+export const agentHistory = (turns: AskTurn[] | undefined): AgentHistoryTurn[] => {
+  const history = (turns ?? []).flatMap((turn): AgentHistoryTurn[] => {
+    if (turn.role === 'user') {
+      return [{ role: 'user', text: turn.text }];
+    }
+    const { reply } = turn;
+    if (reply.kind === 'answer' || reply.kind === 'notInMaterial') {
+      return [{ role: 'cora', text: reply.text }];
+    }
+    return [];
+  });
+  return history.slice(-MAX_HISTORY_TURNS);
 };
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

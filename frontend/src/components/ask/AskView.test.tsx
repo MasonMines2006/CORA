@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveConceptText } from '../../API/Index';
+import { askAgent, resolveConceptText } from '../../API/Index';
 import { chatBotAPI } from '../../services/QnaAPI';
 import AskView, { AskViewProps } from './AskView';
 import { useSessionStore } from './useSessionStore';
@@ -10,6 +10,7 @@ vi.mock('../../services/QnaAPI', () => ({ chatBotAPI: vi.fn() }));
 vi.mock('../../API/Index', () => ({
   getLearningSources: vi.fn().mockResolvedValue({ concept: {}, passages: [] }),
   resolveConceptText: vi.fn(),
+  askAgent: vi.fn(),
 }));
 
 const concept = (id: string, name: string) => ({
@@ -39,6 +40,15 @@ const reply = (message: string, sources: string[], chunks = 2) =>
     },
     timeTaken: 10,
   }) as unknown as Awaited<ReturnType<typeof chatBotAPI>>;
+
+// The agent's reply uses the same envelope as /chat_bot, plus info.actions.
+const agentReply = (message: string, sources: string[], actions: object[] = [], grounded = sources.length > 0) =>
+  ({
+    data: {
+      status: 'Success',
+      data: { message, info: { sources, grounded, nodedetails: { chunkdetails: [] }, actions } },
+    },
+  }) as unknown as Awaited<ReturnType<typeof askAgent>>;
 
 const httpError = (status: number, data: object) => Object.assign(new Error('HTTP'), { response: { status, data } });
 
@@ -72,6 +82,8 @@ describe('AskView', () => {
     window.localStorage.clear();
     vi.mocked(chatBotAPI).mockReset();
     vi.mocked(resolveConceptText).mockReset();
+    // By default the agent endpoint is unreachable, so these tests exercise the classic /chat_bot fallback.
+    vi.mocked(askAgent).mockReset().mockRejectedValue(new Error('Network Error'));
   });
 
   it('starts with questions drawn from published concepts', () => {
@@ -212,5 +224,100 @@ describe('AskView', () => {
     );
     await waitFor(() => expect(chatBotAPI).toHaveBeenCalledTimes(1));
     expect(onPromptConsumed).toHaveBeenCalled();
+  });
+
+  describe('with the Ask agent', () => {
+    it('answers through the agent and offers its quiz and lesson as next steps', async () => {
+      vi.mocked(askAgent).mockResolvedValue(
+        agentReply(
+          'A scram is a rapid shutdown.',
+          ['RTM.pdf'],
+          [
+            { type: 'quiz', concept_id: 'Scram', concept_name: 'Scram' },
+            { type: 'lesson', concept_id: 'decay', concept_name: 'Decay heat' },
+          ]
+        )
+      );
+      const onQuiz = vi.fn();
+      const onGuide = vi.fn();
+      render(<Harness onQuiz={onQuiz} onGuide={onGuide} />);
+      askQuestion('What is a scram?');
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Start the Scram quiz' }));
+      expect(onQuiz).toHaveBeenCalledWith('Scram');
+      fireEvent.click(screen.getByRole('button', { name: 'Open the Decay heat lesson' }));
+      expect(onGuide).toHaveBeenCalledWith('decay');
+      expect(askAgent).toHaveBeenCalledWith('What is a scram?', []);
+      expect(chatBotAPI).not.toHaveBeenCalled();
+    });
+
+    it('shows suggested actions on a "not in the material" reply too', async () => {
+      vi.mocked(askAgent).mockResolvedValue(
+        agentReply(
+          "The material doesn't cover that.",
+          ['RTM.pdf'],
+          [{ type: 'quiz', concept_id: 'scram', concept_name: 'Scram' }],
+          false
+        )
+      );
+      render(<Harness />);
+      askQuestion('Something odd');
+      expect(await screen.findByText('No published source')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Start the Scram quiz' })).toBeInTheDocument();
+    });
+
+    it('shows an action-only reply as a plain answer, with no grounding badge or sources', async () => {
+      vi.mocked(askAgent).mockResolvedValue(
+        agentReply(
+          "I've started a quiz on scrams for you.",
+          [],
+          [{ type: 'quiz', concept_id: 'Scram', concept_name: 'Scram' }],
+          false
+        )
+      );
+      render(<Harness />);
+      askQuestion('Can you quiz me on scrams?');
+      expect(await screen.findByRole('button', { name: 'Start the Scram quiz' })).toBeInTheDocument();
+      expect(
+        screen.getByText("I've started a quiz on scrams for you.", { selector: '.prose-cora p' })
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Grounded in/)).not.toBeInTheDocument();
+      expect(screen.queryByText('No published source')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Sources/ })).not.toBeInTheDocument();
+    });
+
+    it('sends the earlier turns of the session as history', async () => {
+      vi.mocked(askAgent)
+        .mockResolvedValueOnce(agentReply('First answer.', ['RTM.pdf']))
+        .mockResolvedValueOnce(agentReply('Second answer.', ['RTM.pdf']));
+      render(<Harness />);
+      askQuestion('First question');
+      expect(await screen.findByText('First answer.')).toBeInTheDocument();
+      askQuestion('Second question');
+      await waitFor(() => expect(askAgent).toHaveBeenCalledTimes(2));
+      expect(askAgent).toHaveBeenLastCalledWith('Second question', [
+        { role: 'user', text: 'First question' },
+        { role: 'cora', text: 'First answer.' },
+      ]);
+    });
+
+    it('falls back to the classic chat when the agent fails', async () => {
+      vi.mocked(askAgent).mockRejectedValue(httpError(500, { detail: 'boom' }));
+      vi.mocked(chatBotAPI).mockResolvedValue(reply('Classic answer.', ['RTM.pdf']));
+      render(<Harness />);
+      askQuestion('Why?');
+      expect(await screen.findByText('Classic answer.')).toBeInTheDocument();
+      expect(chatBotAPI).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fall back when the agent says the hourly limit is reached', async () => {
+      vi.mocked(askAgent).mockRejectedValue(
+        httpError(429, { detail: 'Guest Chat is limited to 10 questions per hour.' })
+      );
+      render(<Harness />);
+      askQuestion('One more');
+      expect(await screen.findByText(/limited to 10 questions per hour/)).toBeInTheDocument();
+      expect(chatBotAPI).not.toHaveBeenCalled();
+    });
   });
 });

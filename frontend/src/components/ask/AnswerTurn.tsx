@@ -6,6 +6,7 @@ import Badge from '../ui-kit/Badge';
 import CoraMark from '../ui-kit/CoraMark';
 import Skeleton from '../ui-kit/Skeleton';
 import { ModeActions } from '../shell/types';
+import AgentActions from './AgentActions';
 import ModeHandoff from './ModeHandoff';
 import { FailedReply, NotInMaterial } from './ReplyStates';
 import SourceCards from './SourceCards';
@@ -57,12 +58,16 @@ const GroundedAnswer = (props: AnswerTurnProps & { reply: Extract<CoraReply, { k
   const { reply } = props;
   const { visibleText, isDone } = useReveal(reply.text, props.animate);
   const passages = reply.passageCount || reply.sources.length;
+  // An agent reply that only starts a quiz or lesson has no sources, so it has nothing to be "grounded in".
+  const hasSources = reply.sources.length > 0;
   return (
     <>
       <div className='mb-2 flex flex-wrap items-center gap-2 text-[12.5px]'>
-        <Badge tone='live'>
-          Grounded in {passages} published passage{passages === 1 ? '' : 's'}
-        </Badge>
+        {hasSources && (
+          <Badge tone='live'>
+            Grounded in {passages} published passage{passages === 1 ? '' : 's'}
+          </Badge>
+        )}
         <span className='font-code text-slate-500'>Ask mode</span>
       </div>
       {/* The animated text is hidden from screen readers; the live region below announces the full answer once. */}
@@ -71,10 +76,14 @@ const GroundedAnswer = (props: AnswerTurnProps & { reply: Extract<CoraReply, { k
       </div>
       {isDone && (
         <div className='enter'>
-          <SourceCards sources={reply.sources} openIndex={props.openSourceIndex} onOpen={props.onOpenSource} />
+          {hasSources && (
+            <SourceCards sources={reply.sources} openIndex={props.openSourceIndex} onOpen={props.onOpenSource} />
+          )}
           <div className='mt-3 flex items-center gap-1'>
             <CopyButton text={reply.text} />
           </div>
+          {/* Replies saved before the agent existed have no actions, hence the `?? []`. */}
+          <AgentActions actions={reply.actions ?? []} onGuide={props.onGuide} onQuiz={props.onQuiz} />
           {props.concept && <ModeHandoff concept={props.concept} onGuide={props.onGuide} onQuiz={props.onQuiz} />}
         </div>
       )}
@@ -96,7 +105,12 @@ const ReplyBody = (props: AnswerTurnProps) => {
     case 'answer':
       return <GroundedAnswer {...props} reply={reply} />;
     case 'notInMaterial':
-      return <NotInMaterial text={reply.text} suggestions={props.suggestions} onAsk={props.onAsk} />;
+      return (
+        <>
+          <NotInMaterial text={reply.text} suggestions={props.suggestions} onAsk={props.onAsk} />
+          <AgentActions actions={reply.actions ?? []} onGuide={props.onGuide} onQuiz={props.onQuiz} />
+        </>
+      );
     case 'error':
       return <FailedReply reason='error' message={reply.message} {...props} />;
     default:

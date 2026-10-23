@@ -5,7 +5,7 @@ import { buildSuggestedPrompts } from '../Student/suggestedPrompts';
 import { ModeActions } from '../shell/types';
 import Button from '../ui-kit/Button';
 import AnswerTurn from './AnswerTurn';
-import { exactConcept, matchConcept } from './askModel';
+import { agentHistory, exactConcept, matchConcept } from './askModel';
 import Composer, { ComposerMode } from './Composer';
 import { StoredSession } from './sessionStore';
 import SourceDrawer from './SourceDrawer';
@@ -144,7 +144,10 @@ const AskView = (props: AskViewProps) => {
       .catch(() => setModeHint("Couldn't search the course material just now. Try again."));
   };
 
-  const latestAnswer = [...turns].reverse().find((turn) => turn.role === 'cora' && turn.reply.kind === 'answer');
+  // Only answers with sources count here: an action-only agent reply has nothing to open in the drawer.
+  const latestAnswer = [...turns]
+    .reverse()
+    .find((turn) => turn.role === 'cora' && turn.reply.kind === 'answer' && turn.reply.sources.length > 0);
   const drawerTurn = turns.find((turn) => turn.id === drawer?.turnId);
   const drawerReply = drawerTurn?.role === 'cora' && drawerTurn.reply.kind === 'answer' ? drawerTurn.reply : undefined;
 
@@ -169,7 +172,7 @@ const AskView = (props: AskViewProps) => {
         <div className='scroll-thin min-h-0 flex-1 overflow-y-auto'>
           <div className='mx-auto max-w-[720px] px-4 pb-10 pt-8 sm:px-6'>
             {turns.length === 0 && <EmptySession prompts={prompts} scope={scopeName} onAsk={ask} />}
-            {turns.map((turn) => {
+            {turns.map((turn, index) => {
               if (turn.role === 'user') {
                 return <UserBubble key={turn.id} text={turn.text} />;
               }
@@ -183,7 +186,11 @@ const AskView = (props: AskViewProps) => {
                   onOpenSource={(index) => setDrawer({ turnId: turn.id, index })}
                   suggestions={prompts}
                   onAsk={ask}
-                  onRetry={() => session && retry(session.id, turn.id, turn.question)}
+                  onRetry={() =>
+                    // The turn just before a reply is its own question, so history stops before that.
+                    session &&
+                    retry(session.id, turn.id, turn.question, agentHistory(turns.slice(0, Math.max(0, index - 1))))
+                  }
                   onReview={props.onReview}
                   onSignIn={props.onSignIn}
                   onGuide={props.onGuide}
