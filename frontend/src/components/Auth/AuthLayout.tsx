@@ -10,15 +10,14 @@
  */
 import React from 'react';
 import { Link } from 'react-router-dom';
+import CoraMark from '../ui-kit/CoraMark';
 
 export const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <main id='main' className='grid min-h-screen bg-white font-body text-slate-900 lg:grid-cols-[1fr_520px]'>
     <div className='flex flex-col px-4 py-6 sm:px-10'>
       <Link to='/' className='flex items-center gap-2.5 self-start' aria-label='CORA home'>
-        <span className='grid h-8 w-8 place-items-center rounded-[10px] bg-red-600 font-display text-[17px] font-extrabold text-white shadow-[0_3px_0_#7f1d1d]'>
-          C
-        </span>
-        <span className='font-display text-[19px] font-bold tracking-tight'>cora</span>
+        <CoraMark />
+        <span className='font-display text-[19px] font-bold tracking-wide'>CORA</span>
       </Link>
       <div className='mx-auto my-auto w-full max-w-[400px] py-10'>{children}</div>
     </div>

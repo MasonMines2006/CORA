@@ -43,7 +43,7 @@ const Landing = () => {
         <div className='mx-auto flex h-16 max-w-[1160px] items-center gap-6 px-4 sm:px-6'>
           <a href='/' className='flex items-center gap-2.5' aria-label='CORA home'>
             <CoraMark />
-            <span className='font-display text-[19px] font-bold tracking-tight'>cora</span>
+            <span className='font-display text-[19px] font-bold tracking-wide'>CORA</span>
           </a>
           <nav className='hidden gap-6 text-[14px] text-slate-700 md:flex' aria-label='Page sections'>
             <a href='#modes' className='hover:text-red-700'>

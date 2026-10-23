@@ -131,7 +131,7 @@ const AdminShell = ({ current, children }: Props) => (
     <aside className='border-b border-red-100 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-[272px] lg:flex-none lg:border-b-0 lg:border-r'>
       <div className='flex h-16 items-center gap-2.5 px-5'>
         <CoraMark />
-        <span className='font-display text-[19px] font-bold tracking-tight'>cora</span>
+        <span className='font-display text-[19px] font-bold tracking-wide'>CORA</span>
         <span className='rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-red-700'>
           Admin
         </span>

@@ -21,7 +21,7 @@ const MobileTopBar = ({ isMenuOpen, onOpenMenu, onHome }: MobileTopBarProps) => 
     </button>
     <button type='button' onClick={onHome} className='flex items-center gap-2.5' aria-label='CORA home: your path'>
       <CoraMark />
-      <span className='font-display text-[19px] font-bold tracking-tight'>cora</span>
+      <span className='font-display text-[19px] font-bold tracking-wide'>CORA</span>
     </button>
     <span className='w-11' aria-hidden='true' />
   </header>

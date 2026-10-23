@@ -31,7 +31,7 @@ const SECONDARY_NAV: NavItem[] = [
 const Logo = ({ onClick }: { onClick: () => void }) => (
   <button type='button' onClick={onClick} className='flex items-center gap-2.5' aria-label='CORA home: your path'>
     <CoraMark />
-    <span className='font-display text-[19px] font-bold tracking-tight text-slate-900'>cora</span>
+    <span className='font-display text-[19px] font-bold tracking-wide text-slate-900'>CORA</span>
   </button>
 );
 
