@@ -90,7 +90,7 @@ def ensure_learning_tables() -> None:
 
                 CREATE TABLE IF NOT EXISTS learning_content_cache (
                     concept_id TEXT NOT NULL,
-                    content_type TEXT NOT NULL CHECK (content_type IN ('lesson', 'quiz')),
+                    content_type TEXT NOT NULL CHECK (content_type IN ('lesson', 'quiz', 'cards')),
                     difficulty TEXT NOT NULL DEFAULT '',
                     source_hash TEXT NOT NULL,
                     payload JSONB NOT NULL,
@@ -121,6 +121,19 @@ def ensure_learning_tables() -> None:
 
                 CREATE INDEX IF NOT EXISTS guest_chat_usage_window_idx
                     ON guest_chat_usage (window_started_at);
+                """
+            )
+            # Tables created before Review existed only allow 'lesson' and 'quiz',
+            # and CREATE TABLE IF NOT EXISTS never updates an existing table. Swap
+            # the check so Review can cache its 'cards' decks. Safe to run on every
+            # start: it drops and re-adds the same constraint.
+            cur.execute(
+                """
+                ALTER TABLE learning_content_cache
+                    DROP CONSTRAINT IF EXISTS learning_content_cache_content_type_check;
+                ALTER TABLE learning_content_cache
+                    ADD CONSTRAINT learning_content_cache_content_type_check
+                    CHECK (content_type IN ('lesson', 'quiz', 'cards'));
                 """
             )
         conn.commit()
@@ -188,6 +201,22 @@ def list_mastery(learner_id: str) -> dict[str, dict]:
     }
 
 
+def _learning_cache_hash(content_type: str, source_hash: str) -> str:
+    # A teaching-prompt revision needs fresh lessons/quizzes even when the source
+    # text is unchanged. Keep existing flashcard ids and caches intact.
+    if content_type not in ("lesson", "quiz"):
+        return source_hash
+    key = f"concept-first-v2:{source_hash}"
+    # An admin's edit on the Tutor settings page is a prompt revision too, so it
+    # adds a tag of the edited lesson/quiz instructions. With nothing edited the
+    # tag is "" and the key is exactly what it was before that page existed.
+    # Imported here, not at the top: tutor_settings imports this module.
+    from src.learning.tutor_settings import content_settings_tag
+
+    tag = content_settings_tag(content_type)
+    return f"{key}:{tag}" if tag else key
+
+
 def get_cached_learning_content(
     concept_id: str,
     content_type: str,
@@ -203,7 +232,7 @@ def get_cached_learning_content(
                 WHERE concept_id = %s AND content_type = %s
                   AND difficulty = %s AND source_hash = %s;
                 """,
-                (concept_id, content_type, difficulty, source_hash),
+                (concept_id, content_type, difficulty, _learning_cache_hash(content_type, source_hash)),
             )
             row = cur.fetchone()
     return row[0] if row else None
@@ -226,7 +255,7 @@ def cache_learning_content(
                 ON CONFLICT (concept_id, content_type, difficulty, source_hash)
                 DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW();
                 """,
-                (concept_id, content_type, difficulty, source_hash, Jsonb(payload)),
+                (concept_id, content_type, difficulty, _learning_cache_hash(content_type, source_hash), Jsonb(payload)),
             )
         conn.commit()
 

@@ -1,194 +1,259 @@
-import { useState } from 'react';
-import { useAuth0 } from '@auth0/auth0-react';
-import {
-  HiOutlineBookOpen,
-  HiOutlineChatBubbleLeftRight,
-  HiOutlineHome,
-  HiOutlineRectangleStack,
-  HiOutlineShare,
-} from 'react-icons/hi2';
-import ThemeWrapper from '../../context/ThemeWrapper';
-import UserCredentialsWrapper from '../../context/UserCredentials';
-import { FileContextProvider } from '../../context/UsersFiles';
-import { MessageContextWrapper } from '../../context/UserMessages';
-import { SpotlightProvider } from '@neo4j-ndl/react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { HiOutlineChartBar } from 'react-icons/hi2';
+import { useSession } from '../../context/session';
 import ErrorBoundary from '../UI/ErrroBoundary';
-import StudentChat from './StudentChat';
+import AskView from '../ask/AskView';
+import { useSessionStore } from '../ask/useSessionStore';
+import AppShell from '../shell/AppShell';
+import { ShellAccount } from '../shell/account';
+import { SessionSummary } from '../shell/types';
+import PathView from '../path/PathView';
+import ProfileView from '../profile/ProfileView';
+import ProgressView from '../progress/ProgressView';
+import ResourcesView from '../resources/ResourcesView';
+import { useDashboard } from '../path/useDashboard';
+import Button from '../ui-kit/Button';
+import EmptyState from '../ui-kit/EmptyState';
+import LessonPlayer from '../lesson/LessonPlayer';
+import QuizPlayer, { QuizOutcome } from '../quiz/QuizPlayer';
+import QuizResults from '../quiz/QuizResults';
+import ReviewSession from './ReviewSession';
 import StudentExplore from './StudentExplore';
-import StudentLearn from './StudentLearn';
-import StudentHome from './StudentHomeArtboard';
-import StudentReview from './StudentReview';
+import { isFocusView, StudentLocation, StudentView, parseLocation, toSearchParams } from './studentLocation';
 
-type Tab = 'home' | 'learn' | 'explore' | 'review' | 'chat';
+/**
+ * The student app: one URL-driven view at a time inside the shell
+ * (docs/redesign/DESIGN.md section 3). Data that several views share (the
+ * dashboard and the recent-sessions list) is loaded here, once.
+ */
+const StudentLayout = () => {
+  const session = useSession();
+  const [params, setParams] = useSearchParams();
+  const location = parseLocation(params);
+  const { dashboard, reload: reloadDashboard } = useDashboard();
+  const sessions = useSessionStore(session.user?.email);
+  // A question handed to Ask from another screen; Ask sends it once, then clears it.
+  const [askPrompt, setAskPrompt] = useState('');
+  // The course graph's force layout is expensive, so once opened it stays mounted (hidden).
+  const [hasOpenedGraph, setHasOpenedGraph] = useState(location.view === 'graph');
+  // Where the X in a lesson or quiz goes back to: the screen you opened it from.
+  const [returnTo, setReturnTo] = useState<StudentLocation | null>(null);
+  // The finished quiz, for the Results screen. Kept in memory only; a refresh shows a fallback.
+  const [outcome, setOutcome] = useState<QuizOutcome | null>(null);
 
-const desktopTabs: { key: Tab; label: string }[] = [
-  { key: 'home', label: 'Home' },
-  { key: 'learn', label: 'Concepts' },
-  { key: 'explore', label: 'Graph' },
-  { key: 'review', label: 'Review' },
-];
+  const go = (next: StudentLocation, options: { replace?: boolean } = {}) => {
+    if (next.view === 'graph') {
+      setHasOpenedGraph(true);
+    }
+    if (isFocusView(next.view) && !isFocusView(location.view)) {
+      setReturnTo(location);
+    }
+    setParams(toSearchParams(next), { replace: options.replace });
+  };
+  const leaveFocus = () => go(returnTo ?? { view: 'path', conceptId: '' });
+  const signInHere = () => session.signIn(`/student?${params.toString()}`);
+  const goToView = (view: StudentView) => go({ view, conceptId: '' });
+  const concepts = dashboard.status === 'ready' ? dashboard.data.concepts.map((item) => item.concept) : [];
+  const conceptName = (id: string) => concepts.find((concept) => concept.id === id)?.name ?? id;
 
-const mobileTabs = [
-  { key: 'home' as const, label: 'Home', icon: HiOutlineHome },
-  { key: 'learn' as const, label: 'Learn', icon: HiOutlineBookOpen },
-  { key: 'review' as const, label: 'Review', icon: HiOutlineRectangleStack },
-  { key: 'explore' as const, label: 'Graph', icon: HiOutlineShare },
-  { key: 'chat' as const, label: 'Ask', icon: HiOutlineChatBubbleLeftRight },
-];
+  // The three ways into a concept, shared by every screen.
+  const modes = {
+    onGuide: (conceptId: string, beat?: number) => go({ view: 'lesson', conceptId, beat }),
+    onQuiz: (conceptId: string) => go({ view: 'quiz', conceptId }),
+    onAsk: (prompt: string, conceptId = '') => {
+      setAskPrompt(prompt);
+      go({ view: 'ask', conceptId });
+    },
+  };
 
-const StudentLayout: React.FC = () => {
-  const { isAuthenticated, loginWithRedirect, logout } = useAuth0();
-  // Guests arrive through the public QR code, so start them in the mode that
-  // works without an authenticated Chat connection.
-  const [activeTab, setActiveTab] = useState<Tab>('home');
-  const [hasOpenedChat, setHasOpenedChat] = useState(false);
-  const [chatPrompt, setChatPrompt] = useState('');
-  const [selectedConceptId, setSelectedConceptId] = useState('');
-
-  const handleAccountAction = () => {
-    if (!isAuthenticated) {
-      loginWithRedirect({ appState: { returnTo: '/student' } });
+  const openSession = (item: SessionSummary) => {
+    if (item.mode === 'ask') {
+      go({ view: 'ask', conceptId: item.conceptId ?? '', session: item.id });
       return;
     }
-    localStorage.removeItem('userRole');
-    logout({ logoutParams: { returnTo: window.location.origin } });
+    go({ view: item.mode === 'guide' ? 'lesson' : 'quiz', conceptId: item.conceptId ?? '' });
   };
 
-  const selectTab = (tab: Tab) => {
-    if (tab === 'chat') {
-      setHasOpenedChat(true);
+  // Mastery can change in a quiz or review, so refresh the numbers when coming back.
+  // The very first render is skipped: useDashboard has just loaded them.
+  const isFirstView = useRef(true);
+  useEffect(() => {
+    if (isFirstView.current) {
+      isFirstView.current = false;
+      return;
     }
-    setActiveTab(tab);
+    if (location.view === 'path' || location.view === 'progress') {
+      reloadDashboard();
+    }
+  }, [location.view, reloadDashboard]);
+
+  // A new page should start at the top, not wherever the last one was scrolled to.
+  useEffect(() => {
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0 });
+    }
+  }, [location.view, location.conceptId]);
+
+  // Sign-out forgets this device's sessions for that person (DESIGN.md 10, Phase 2).
+  const signOut = () => {
+    sessions.clear();
+    localStorage.removeItem('userRole');
+    session.signOut();
   };
 
+  const account: ShellAccount = {
+    isAuthenticated: session.isAuthenticated,
+    name: session.user?.name,
+    email: session.user?.email,
+    role: session.user?.role,
+    onSignIn: () => session.signIn('/student'),
+    onSignOut: signOut,
+  };
+
+  // A lesson or quiz link with no concept has nothing to show, so it falls back to the Path.
+  const needsConcept = location.view === 'lesson' || location.view === 'quiz';
+  const shellView: StudentView = needsConcept && !location.conceptId ? 'path' : location.view;
+
+  // Lessons, quizzes and results take the whole screen (FocusLayout), outside the shell.
+  if (location.view === 'lesson' && location.conceptId) {
+    return (
+      <LessonPlayer
+        key={location.conceptId}
+        conceptId={location.conceptId}
+        initialBeat={location.beat}
+        onClose={leaveFocus}
+        onAsk={modes.onAsk}
+        onQuiz={(conceptId) => go({ view: 'quiz', conceptId }, { replace: true })}
+        onLoaded={(name) => sessions.record('guide', location.conceptId, name)}
+        onSignIn={signInHere}
+      />
+    );
+  }
+  if (location.view === 'quiz' && location.conceptId) {
+    return (
+      <QuizPlayer
+        key={location.conceptId}
+        conceptId={location.conceptId}
+        onClose={leaveFocus}
+        onAsk={modes.onAsk}
+        onGuide={(conceptId) => go({ view: 'lesson', conceptId }, { replace: true })}
+        onLoaded={(name) => sessions.record('quiz', location.conceptId, name)}
+        onFinished={(finished) => {
+          setOutcome(finished);
+          // No dashboard reload here: going on to the Path or Progress reloads it.
+          // Replace, so Back from Results doesn't land on a quiz that is already graded.
+          go({ view: 'results', conceptId: location.conceptId }, { replace: true });
+        }}
+        onSignIn={signInHere}
+      />
+    );
+  }
+  if (location.view === 'results' && outcome) {
+    return (
+      <QuizResults
+        outcome={outcome}
+        onClose={() => goToView('path')}
+        onProgress={() => goToView('progress')}
+        onAsk={modes.onAsk}
+        onGuide={modes.onGuide}
+      />
+    );
+  }
+
   return (
-    <div className='box-border flex min-h-screen flex-col bg-stone-50 text-slate-900'>
-      <header className='sticky top-0 z-50 border-b border-stone-200 bg-white'>
-        <div className='box-border mx-auto flex h-16 max-w-[1536px] items-center justify-between px-5 sm:px-8 lg:px-12'>
-          <div className='flex items-center gap-3'>
-            <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-red-600'>
-              <span className='text-lg font-bold text-white'>C</span>
-            </div>
-            <span className='text-2xl font-bold tracking-tight text-slate-900'>Cora</span>
-          </div>
+    <AppShell
+      active={shellView}
+      onNavigate={goToView}
+      fullHeight={location.view === 'ask'}
+      dueCount={dashboard.status === 'ready' ? dashboard.data.review?.due_count : undefined}
+      sessions={sessions.sessions}
+      activeSessionId={location.view === 'ask' ? location.session : undefined}
+      onOpenSession={openSession}
+      onNewSession={() => goToView('ask')}
+      account={account}
+    >
+      {shellView === 'path' && (
+        <PathView
+          dashboard={dashboard}
+          onRetry={reloadDashboard}
+          userName={session.user?.name}
+          onReview={() => goToView('review')}
+          onGraph={() => goToView('graph')}
+          {...modes}
+        />
+      )}
 
-          <nav className='hidden items-center gap-1 lg:flex' aria-label='Primary navigation'>
-            {desktopTabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => selectTab(tab.key)}
-                className={`min-h-11 whitespace-nowrap rounded-xl px-5 text-sm font-bold transition-colors ${
-                  activeTab === tab.key ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:text-slate-900'
-                }`}
-                style={{
-                  border: 0,
-                  backgroundColor: activeTab === tab.key ? '#fef2f2' : 'transparent',
-                  padding: '0.7rem 1.25rem',
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+      {location.view === 'ask' && (
+        <AskView
+          // Not keyed on the session: starting a session must not remount the view mid-answer.
+          key={`ask-${location.conceptId}`}
+          session={sessions.sessions.find((item) => item.id === location.session && item.mode === 'ask')}
+          concepts={concepts}
+          scopeConcept={
+            location.conceptId ? { id: location.conceptId, name: conceptName(location.conceptId) } : undefined
+          }
+          initialPrompt={askPrompt}
+          onPromptConsumed={() => setAskPrompt('')}
+          upsert={sessions.upsert}
+          update={sessions.update}
+          onSessionStarted={(id) => setParams(toSearchParams({ ...location, session: id }), { replace: true })}
+          onGuide={modes.onGuide}
+          onQuiz={modes.onQuiz}
+          onReview={() => goToView('review')}
+          onSignIn={() => session.signIn('/student?view=ask')}
+        />
+      )}
 
-          <div className='flex items-center gap-3'>
-            {!isAuthenticated && (
-              <span className='flex items-center gap-2 rounded-full border border-stone-200 px-3 py-2 text-sm font-semibold text-slate-500'>
-                <i className='h-2 w-2 rounded-full bg-emerald-600' />
-                <span className='hidden sm:inline'>Guest session</span>
-                <span className='sm:hidden'>Guest</span>
-              </span>
-            )}
-            <button
-              onClick={handleAccountAction}
-              className='hidden rounded-full border border-stone-200 px-5 py-2 text-sm font-bold text-slate-900 lg:block'
-              style={{ border: '1px solid #e7e5e4', backgroundColor: '#fff', padding: '0.55rem 1.25rem' }}
-            >
-              {isAuthenticated ? 'Sign out' : 'Sign in'}
-            </button>
-          </div>
+      {location.view === 'review' && (
+        <div className='mx-auto max-w-[1120px] px-4 pb-10 pt-6 sm:px-8 lg:pt-10'>
+          <h1 className='mb-6 font-display text-[30px] font-bold tracking-tight sm:text-[36px]'>Review</h1>
+          <ReviewSession showRail onFindCards={() => goToView('path')} />
         </div>
-      </header>
+      )}
 
-      {/* Clear the fixed mobile tab bar so the last card is not hidden behind it. */}
-      <main className='flex-1 pb-[74px] lg:pb-0'>
-        {activeTab === 'home' && (
-          <StudentHome
-            onOpenConcept={(conceptId) => {
-              setSelectedConceptId(conceptId);
-              setActiveTab('learn');
-            }}
-            onOpenExplore={() => setActiveTab('explore')}
-            onOpenReview={() => setActiveTab('review')}
-          />
-        )}
-        {hasOpenedChat && (
-          <div className={activeTab === 'chat' ? '' : 'hidden'}>
-            <StudentChat externalPrompt={chatPrompt} onExternalPromptConsumed={() => setChatPrompt('')} />
-          </div>
-        )}
-        <div className={activeTab === 'explore' ? '' : 'hidden'}>
-          <StudentExplore />
+      {location.view === 'results' && (
+        <EmptyState
+          icon={<HiOutlineChartBar className='h-6 w-6' />}
+          title='These results are no longer on screen'
+          actions={<Button onClick={() => goToView('progress')}>See progress</Button>}
+        >
+          Results are shown once, right after a quiz. Your mastery was saved and is on the Progress page.
+        </EmptyState>
+      )}
+
+      {location.view === 'progress' && (
+        <ProgressView
+          dashboard={dashboard}
+          onRetry={reloadDashboard}
+          account={account}
+          onQuiz={modes.onQuiz}
+          onProfile={() => goToView('profile')}
+        />
+      )}
+
+      {location.view === 'profile' && <ProfileView account={account} onProgress={() => goToView('progress')} />}
+
+      {location.view === 'resources' && (
+        <ResourcesView
+          selectedDoc={location.doc}
+          onSelectDoc={(doc) => go({ view: 'resources', conceptId: '', doc })}
+        />
+      )}
+
+      {hasOpenedGraph && (
+        <div className={location.view === 'graph' ? '' : 'hidden'}>
+          <StudentExplore onOpenConcept={modes.onGuide} onPracticeConcept={modes.onQuiz} />
         </div>
-        {activeTab === 'learn' && (
-          <StudentLearn
-            key={selectedConceptId || 'study'}
-            initialConceptId={selectedConceptId}
-            onNavigateToChat={(prompt) => {
-              if (prompt) {
-                setChatPrompt(prompt);
-              }
-              setHasOpenedChat(true);
-              setActiveTab('chat');
-            }}
-          />
-        )}
-        {activeTab === 'review' && <StudentReview conceptId={selectedConceptId || undefined} />}
-      </main>
-
-      {/* Height and bottom padding are arbitrary values on purpose. The NDL preset
-          extends Tailwind's spacing scale and its `20` key is 20px, not Tailwind's
-          80px -- so `h-20` silently rendered this bar 20px tall, clipping every
-          label, and `pb-20` would clear only 20px of it. 74px matches the artboard
-          (docs/artboards/png/MobileHome.png). See CLAUDE.md, "Tailwind Configuration". */}
-      <nav
-        className='fixed inset-x-0 bottom-0 z-50 grid h-[74px] grid-cols-5 border-t border-stone-200 bg-white lg:hidden'
-        aria-label='Mobile navigation'
-      >
-        {mobileTabs.map(({ key, label, icon: Icon }) => (
-          <button
-            type='button'
-            key={key}
-            aria-label={label}
-            onClick={() => selectTab(key)}
-            className={`flex min-h-11 flex-col items-center justify-center gap-1 text-[11px] font-bold ${activeTab === key ? 'text-red-600' : 'text-slate-400'}`}
-            style={{ border: 0, backgroundColor: '#fff', padding: '0.4rem' }}
-          >
-            <Icon className='h-6 w-6' />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
-    </div>
+      )}
+    </AppShell>
   );
 };
 
-const StudentApp: React.FC = () => {
-  return (
-    <ErrorBoundary>
-      <ThemeWrapper>
-        <UserCredentialsWrapper>
-          <SpotlightProvider>
-            <FileContextProvider>
-              <MessageContextWrapper>
-                <StudentLayout />
-              </MessageContextWrapper>
-            </FileContextProvider>
-          </SpotlightProvider>
-        </UserCredentialsWrapper>
-      </ThemeWrapper>
-    </ErrorBoundary>
-  );
-};
+const StudentApp = () => (
+  <ErrorBoundary>
+    <StudentLayout />
+  </ErrorBoundary>
+);
 
 export default StudentApp;

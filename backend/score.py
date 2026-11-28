@@ -13,6 +13,7 @@ import uvicorn
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi_health import health
 from google.oauth2.credentials import Credentials
@@ -21,7 +22,7 @@ from sse_starlette.sse import EventSourceResponse
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from src.QA_integration import QA_RAG, clear_chat_history
+from src.QA_integration import CHAT_ERROR_MESSAGE, QA_RAG, clear_chat_history
 from src.api_response import create_api_response
 from src.chunkid_entities import get_entities_from_chunkids
 from src.communities import create_communities
@@ -46,22 +47,38 @@ from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
 from Secweb.XContentTypeOptions import XContentTypeOptions
 from Secweb.XFrameOptions import XFrame
 from src.auth import (
-    ensure_users_table,
     get_chat_learner,
     get_current_user,
     get_learner,
-    get_user_role,
-    list_users,
     require_role,
-    set_role_by_email,
-    set_user_role,
 )
+from src.local_auth.router import admin_router as admin_users_router, router as auth_router
+from src.local_auth.store import ensure_auth_tables
+from src.local_auth.tokens import jwt_secret
 from src.learning import router as learning_router
+from src.learning.review_router import router as review_router
+from src.learning.review_store import ensure_review_tables
+from src.learning.tutor_settings import ensure_tutor_settings_table
+from src.learning.tutor_settings_router import router as tutor_settings_router
+from src.learning.lesson_overrides import ensure_lesson_override_table
+from src.learning.lesson_overrides_router import router as lesson_overrides_router
+from src.publication import router as publication_router
+from src import dev_auth
+from src.chat_sessions import clean_client_session_id, owned_session_id
+from src.model_tiers import GUEST_AI_UNAVAILABLE_MESSAGE, GuestModelNotConfigured, chat_model_for
+from src.publication import (
+    can_read_unpublished,
+    learner_chat_scope,
+    publication_fingerprint,
+    published_session_id,
+)
 from src.user_store import close_pool, ensure_learning_tables
 
 load_dotenv()
 
 logger = CustomLogger()
+ALLOWED_ADMIN_ROLES = ["admin", "test_full"]
+ALLOWED_MANAGER_ROLES = ["admin", "ta", "test_full"]
 CHUNK_DIR = os.path.join(os.path.dirname(__file__), "chunks")
 MERGED_DIR = os.path.join(os.path.dirname(__file__), "merged_files")
 
@@ -124,14 +141,27 @@ class CustomGZipMiddleware:
 
 app = FastAPI()
 app.include_router(learning_router)
+app.include_router(review_router)
+app.include_router(publication_router)
+app.include_router(auth_router)
+app.include_router(admin_users_router)
+app.include_router(tutor_settings_router)
+app.include_router(lesson_overrides_router)
 
 
 @app.on_event("startup")
 def _init_user_store():
     # Run the app_users schema setup once per worker process at startup,
     # instead of on every single authenticated request.
-    ensure_users_table()
+    # Fail at startup, not at the first sign-in, if the token secret is missing.
+    jwt_secret()
+    ensure_auth_tables()  # app_users plus the sign-in columns and tables
     ensure_learning_tables()
+    ensure_review_tables()
+    ensure_tutor_settings_table()
+    ensure_lesson_override_table()
+    # Logs a loud warning if the local-dev login shortcut is switched on.
+    dev_auth.log_startup_status()
 
 
 @app.on_event("shutdown")
@@ -163,7 +193,7 @@ app.add_api_route("/health", health([healthy_condition, healthy]))
 
 @app.post("/url/scan")
 async def create_source_knowledge_graph_url(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     params: SourceScanExtractParams = Depends(get_source_scan_extract_params)
 ):
     """Create a source node in the knowledge graph from a given URL or bucket."""
@@ -233,7 +263,7 @@ async def create_source_knowledge_graph_url(
 
 @app.post("/extract")
 async def extract_knowledge_graph_from_file(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     params: SourceScanExtractParams = Depends(get_source_scan_extract_params)
 ):
     """Extract a knowledge graph from a file or URL source."""
@@ -326,7 +356,7 @@ async def extract_knowledge_graph_from_file(
         gc.collect()
             
 @app.post("/sources_list")
-async def get_source_list(credentials: Neo4jCredentials = Depends(get_server_neo4j_credentials), user=Depends(get_learner)):
+async def get_source_list(credentials: Neo4jCredentials = Depends(get_server_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     """Get the list of sources already present in the database."""
     try:
         start = time.time()
@@ -344,7 +374,7 @@ async def get_source_list(credentials: Neo4jCredentials = Depends(get_server_neo
         return create_api_response(job_status, message=message, error=error_message)
 
 @app.post("/post_processing")
-async def post_processing(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user), tasks=Form(None)):
+async def post_processing(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)), tasks=Form(None)):
     """Run post-processing tasks on the graph database."""
     try:
         graph = create_graph_database_connection(credentials)
@@ -410,6 +440,21 @@ async def post_processing(credentials: Neo4jCredentials = Depends(get_neo4j_cred
     finally:
         gc.collect()
                 
+def chat_history_key(user: dict, client_session_id: str, graph) -> str:
+    """Where this caller's chat history for `client_session_id` is stored.
+
+    The key is owned by the verified learner (see src/chat_sessions.py), so one
+    person can never read or clear another's history by reusing their id. Learners
+    (students, TAs, guests) also get one history per published-corpus revision:
+    old turns can quote a source that has since been unpublished, and the LLM
+    reads them back as context.
+    """
+    key = owned_session_id(user["learner_id"], client_session_id)
+    if not can_read_unpublished(user["role"]):
+        key = published_session_id(key, publication_fingerprint(graph))
+    return key
+
+
 @app.post("/chat_bot")
 async def chat_bot(
     credentials: Neo4jCredentials = Depends(get_server_neo4j_credentials), user=Depends(get_chat_learner),
@@ -422,15 +467,33 @@ async def chat_bot(
     """Run QA chat bot on the graph database."""
     logging.info(f"QA_RAG called at {datetime.now()}")
     qa_rag_start_time = time.time()
+    # The server picks the model from the learner's role. The browser's `model`
+    # field is only honoured for staff, so a guest can never choose a paid model.
     try:
+        model = chat_model_for(user["role"], model)
+    except GuestModelNotConfigured:
+        logging.warning("Guest chat refused: no free guest model is configured")
+        return JSONResponse(
+            status_code=503,
+            content=create_api_response("Failed", message=GUEST_AI_UNAVAILABLE_MESSAGE),
+        )
+    try:
+        # Students, TAs and guests use the published-only vector retrieval path.
+        # The upstream graph/community modes can traverse unpublished entities.
+        mode, document_names = learner_chat_scope(user["role"], mode, document_names)
         if mode == "graph":
             graph = Neo4jGraph(url=credentials.uri, username=credentials.userName, password=credentials.password, database=credentials.database, sanitize=True, refresh_schema=True)
         else:
             graph = create_graph_database_connection(credentials)
-        
+        # The browser's id is only a label; the real key is owned by this learner.
+        client_session_id = clean_client_session_id(session_id)
+        session_id = chat_history_key(user, client_session_id, graph)
+
         graphDb_data_Access = graphDBdataAccess(graph)
         write_access = graphDb_data_Access.check_account_access(database=credentials.database)
         result = await asyncio.to_thread(QA_RAG, graph=graph, model=model, question=question, document_names=document_names, session_id=session_id, mode=mode, write_access=write_access, email=credentials.email, uri=credentials.uri)
+        # Hand back the browser's own id, never the internal storage key.
+        result["session_id"] = client_session_id
 
         total_call_time = time.time() - qa_rag_start_time
         logging.info(f"Total Response time is  {total_call_time:.2f} seconds")
@@ -441,18 +504,17 @@ async def chat_bot(
         logger.log_struct(json_obj, "INFO")
         
         return create_api_response('Success',data=result)
-    except Exception as e:
-        job_status = "Failed"
-        message="Unable to get chat response"
-        error_message = str(e)
-        logging.exception(f'Exception in chat bot:{error_message}')
-        return create_api_response(job_status, message=message, error=error_message,data=mode)
+    except Exception:
+        # Raw errors can quote part of an API key and name internals, so the full
+        # exception goes to the server log only. Staff read it there too.
+        logging.exception('Exception in chat bot')
+        return create_api_response("Failed", message=CHAT_ERROR_MESSAGE, error=CHAT_ERROR_MESSAGE, data=mode)
     finally:
         gc.collect()
 
 @app.post("/chunk_entities")
 async def chunk_entities(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     nodedetails=Form(None),
     entities=Form(),
     mode=Form()
@@ -478,7 +540,7 @@ async def chunk_entities(
 
 @app.post("/get_neighbours")
 async def get_neighbours(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     elementId=Form(None)
 ):
     """Get neighbour nodes for a given element ID."""
@@ -501,7 +563,7 @@ async def get_neighbours(
 
 @app.post("/graph_query")
 async def graph_query(
-    credentials: Neo4jCredentials = Depends(get_server_neo4j_credentials), user=Depends(get_learner),
+    credentials: Neo4jCredentials = Depends(get_server_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     document_names: str = Form(None)
 ):
     """Query the graph for results based on document names."""
@@ -534,25 +596,31 @@ async def clear_chat_bot(
 ):
     """Clear chat history for a given session."""
     try:
+        if not session_id:
+            return create_api_response("Failed", message="session_id is required")
         start = time.time()
         graph = create_graph_database_connection(credentials)
-        result = await asyncio.to_thread(clear_chat_history,graph=graph,session_id=session_id)
+        client_session_id = clean_client_session_id(session_id)
+        # Same key the chat route wrote to, so a learner clears exactly their own
+        # history and can never reach anyone else's.
+        history_key = chat_history_key(user, client_session_id, graph)
+        result = await asyncio.to_thread(clear_chat_history, graph=graph, session_id=history_key)
+        result = {**result, "session_id": client_session_id}
         end = time.time()
         elapsed_time = end - start
         json_obj = {'api_name':'clear_chat_bot', 'db_url':credentials.uri, 'userName':credentials.userName, 'database':credentials.database, 'session_id':session_id, 'logging_time': formatted_time(datetime.now(timezone.utc)), 'elapsed_api_time':f'{elapsed_time:.2f}','email':credentials.email}
         logger.log_struct(json_obj, "INFO")
         return create_api_response('Success',data=result)
-    except Exception as e:
-        job_status = "Failed"
-        message="Unable to clear chat History"
-        error_message = str(e)
-        logging.exception(f'Exception in chat bot:{error_message}')
-        return create_api_response(job_status, message=message, error=error_message)
+    except Exception:
+        # Full exception in the server log only; see chat_bot above.
+        logging.exception('Exception in clear chat bot')
+        message = "Unable to clear chat history"
+        return create_api_response("Failed", message=message, error=message)
     finally:
         gc.collect()
             
 @app.post("/connect")
-async def connect(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)):
+async def connect(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     """Connect to the Neo4j database and check vector dimensions."""
     try:
         start = time.time()
@@ -581,7 +649,7 @@ async def upload_large_file_into_chunks(
     totalChunks=Form(None),
     originalname=Form(None),
     model=Form(None),
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))
 ):
     """Upload a large file in chunks and create a source node."""
     try:
@@ -612,7 +680,7 @@ async def upload_large_file_into_chunks(
         gc.collect()
             
 @app.post("/schema")
-async def get_structured_schema(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)):
+async def get_structured_schema(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     """Get the structured schema (labels and relation types) from Neo4j."""
     try:
         start = time.time()
@@ -645,7 +713,8 @@ async def update_extract_status(
     uri: str = None,
     userName: str = None,
     password: str = None,
-    database: str = None
+    database: str = None,
+    user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
 ):
     """Stream updates on extract status for a given file name."""
     async def generate():
@@ -698,7 +767,7 @@ async def update_extract_status(
 
 @app.post("/delete_document_and_entities")
 async def delete_document_and_entities(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     filenames=Form(),
     source_types=Form(),
     deleteEntities=Form()
@@ -726,7 +795,7 @@ async def delete_document_and_entities(
         gc.collect()
 
 @app.get('/document_status/{file_name}')
-async def get_document_status(file_name, url, userName, password, database, user=Depends(get_current_user)):
+async def get_document_status(file_name, url, userName, password, database, user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     """Get the status of a document in the graph database."""
     decoded_password = decode_password(password)
    
@@ -769,7 +838,7 @@ async def get_document_status(file_name, url, userName, password, database, user
     
 @app.post("/cancelled_job")
 async def cancelled_job(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     filenames=Form(None),
     source_types=Form(None)
 ):
@@ -799,7 +868,8 @@ async def populate_graph_schema(
     model=Form(None),
     is_schema_description_checked=Form(None),
     is_local_storage=Form(None),
-    email=Form(None)
+    email=Form(None),
+    user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
 ):
     """Populate the graph schema from input text."""
     try:
@@ -820,7 +890,7 @@ async def populate_graph_schema(
         gc.collect()
         
 @app.post("/get_unconnected_nodes_list")
-async def get_unconnected_nodes_list(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)):
+async def get_unconnected_nodes_list(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     """Get the list of unconnected nodes in the graph database."""
     try:
         start = time.time()
@@ -843,7 +913,7 @@ async def get_unconnected_nodes_list(credentials: Neo4jCredentials = Depends(get
         
 @app.post("/delete_unconnected_nodes")
 async def delete_orphan_nodes(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     unconnected_entities_list=Form()
 ):
     """Delete unconnected (orphan) nodes from the graph database."""
@@ -867,7 +937,7 @@ async def delete_orphan_nodes(
         gc.collect()
         
 @app.post("/get_duplicate_nodes")
-async def get_duplicate_nodes(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)):
+async def get_duplicate_nodes(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     """Get the list of duplicate nodes in the graph database."""
     try:
         start = time.time()
@@ -890,7 +960,7 @@ async def get_duplicate_nodes(credentials: Neo4jCredentials = Depends(get_neo4j_
         
 @app.post("/merge_duplicate_nodes")
 async def merge_duplicate_nodes(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     duplicate_nodes_list=Form()
 ):
     """Merge duplicate nodes in the graph database."""
@@ -916,7 +986,7 @@ async def merge_duplicate_nodes(
         
 @app.post("/drop_create_vector_index")
 async def drop_create_vector_index(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     isVectorIndexExist=Form()
 ):
     """Drop and re-create the vector index in the graph database."""
@@ -942,7 +1012,7 @@ async def drop_create_vector_index(
         
 @app.post("/retry_processing")
 async def retry_processing(
-    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),
+    credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     file_name=Form(),
     retry_condition=Form()
 ):
@@ -969,6 +1039,9 @@ async def retry_processing(
 
 @app.post('/metric')
 async def calculate_metric(
+    # Admin-only: every call runs paid LLM evaluations (RAGAS). Without this,
+    # anyone who could reach the API could spend the project's LLM credits.
+    user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
     question: str = Form(),
     context: str = Form(),
     answer: str = Form(),
@@ -1014,7 +1087,10 @@ async def calculate_metric(
        
 
 @app.post('/additional_metrics')
-async def calculate_additional_metrics(question: str = Form(),
+async def calculate_additional_metrics(
+                                        # Admin-only for the same reason as /metric: paid LLM calls.
+                                        user=Depends(require_role(ALLOWED_ADMIN_ROLES)),
+                                        question: str = Form(),
                                         context: str = Form(),
                                         answer: str = Form(),
                                         reference: str = Form(),
@@ -1048,7 +1124,7 @@ async def calculate_additional_metrics(question: str = Form(),
 
 @app.post("/fetch_chunktext")
 async def fetch_chunktext(
-   credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user),document_name: str = Form(),page_no: int = Form(1)
+   credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES)),document_name: str = Form(),page_no: int = Form(1)
 ):
    try:
        start = time.time()
@@ -1093,7 +1169,11 @@ async def backend_connection_configuration(user=Depends(get_learner)):
         password= get_value_from_env("NEO4J_PASSWORD")
         gcs_cache = get_value_from_env("GCS_FILE_CACHE","False","bool")
         if all([uri, username, database, password]):
-            graph = Neo4jGraph()
+            # refresh_schema=False: the check below never reads the schema, and
+            # refreshing it took seconds on the course graph. Building the graph
+            # in a thread keeps this async route from freezing every other
+            # request (even /health) while the driver connects.
+            graph = await asyncio.to_thread(Neo4jGraph, refresh_schema=False)
             logging.info(f'login connection status of object: {graph}')
             if graph is not None:
                 graph_connection = True        
@@ -1104,25 +1184,31 @@ async def backend_connection_configuration(user=Depends(get_learner)):
                 elapsed_time = end - start
                 result['api_name'] = 'backend_connection_configuration'
                 result['elapsed_api_time'] = f'{elapsed_time:.2f}'
-                result['graph_connection'] = f'{graph_connection}',
+                # No trailing comma: one made this a tuple, sent to the browser as ["True"].
+                result['graph_connection'] = f'{graph_connection}'
                 result['connection_from'] = 'backendAPI'
                 logger.log_struct(result, "INFO")
+                # Only the admin app reads the URI and database details. Any
+                # learner (guests too) can call this route, so they get just
+                # the connection flag.
+                if user.get("role") not in ALLOWED_ADMIN_ROLES:
+                    result = {'graph_connection': result['graph_connection']}
                 return create_api_response('Success',message=f"Backend connection successful",data=result)
         else:
             graph_connection = False
             return create_api_response('Success',message=f"Backend connection is not successful",data=graph_connection)
-    except Exception as e:
+    except Exception:
         graph_connection = False
         job_status = "Failed"
         message="Unable to connect backend DB"
-        error_message = str(e)
-        logging.exception(f'{error_message}')
-        return create_api_response(job_status, message=message, error=error_message.rstrip('.') + ', or fill from the login dialog.', data=graph_connection)
+        # The exception text can hold the URI or username: log it, don't send it.
+        logging.exception('Exception in backend_connection_configuration')
+        return create_api_response(job_status, message=message, error='Could not connect to the database, or fill from the login dialog.', data=graph_connection)
     finally:
         gc.collect()
     
 @app.post("/schema_visualization")
-async def get_schema_visualization(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)):
+async def get_schema_visualization(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
     try:
         start = time.time()
         result = await asyncio.to_thread(visualize_schema,credentials)
@@ -1147,57 +1233,6 @@ async def get_schema_visualization(credentials: Neo4jCredentials = Depends(get_n
 # -----------------------
 # Authentication & Roles
 # -----------------------
-
-class SetUserRoleRequest(BaseModel):
-    email: str
-    role: str
-
-
-ALLOWED_ADMIN_ROLES = ["admin", "test_full"]
-ALLOWED_MANAGER_ROLES = ["admin", "ta", "test_full"]
-
-
-@app.get("/auth/me")
-async def auth_me(user=Depends(get_current_user)):
-    return create_api_response("Success", data={"email": user.get("email"), "role": user.get("role")})
-
-
-@app.post("/auth/login")
-async def auth_login(user=Depends(get_current_user)):
-    # Upsert happens inside get_current_user; just return the role/email
-    return create_api_response("Success", data={"email": user.get("email"), "role": user.get("role")})
-
-
-@app.get("/users")
-def list_all_users(user=Depends(require_role(ALLOWED_MANAGER_ROLES))):
-    # Plain `def`, not `async def`: list_users() does blocking Postgres I/O,
-    # and a plain def route gets dispatched to FastAPI's threadpool instead
-    # of running on (and blocking) the event loop.
-    try:
-        users = list_users()
-        return create_api_response("Success", data=users)
-    except Exception as e:
-        logging.exception("Failed to list users")
-        return create_api_response("Failed", message="Unable to list users", error=str(e))
-
-
-@app.post("/users")
-def set_user_role_endpoint(payload: SetUserRoleRequest, user=Depends(require_role(ALLOWED_ADMIN_ROLES))):
-    try:
-        if payload.role not in ALLOWED_MANAGER_ROLES + ["student"]:
-            return create_api_response("Failed", message=f"Unknown role '{payload.role}'")
-        updated_role = set_role_by_email(payload.email, payload.role)
-        if updated_role is None:
-            return create_api_response(
-                "Failed",
-                message=f"No user found with email {payload.email}. They need to log in at least once before their role can be changed.",
-            )
-        return create_api_response("Success", data={"email": payload.email, "role": updated_role})
-    except Exception as e:
-        logging.exception("Failed to set user role")
-        return create_api_response("Failed", message="Unable to update user role", error=str(e))
-
-
 
 @app.post("/get_token_limits")
 async def get_token_limits(credentials: Neo4jCredentials = Depends(get_neo4j_credentials), user=Depends(get_current_user)):
@@ -1230,7 +1265,8 @@ async def get_token_limits(credentials: Neo4jCredentials = Depends(get_neo4j_cre
         message = "Unable to fetch token limits"
         logger.log_struct({'api_name': 'get_token_limits', 'db_url': credentials.uri, 'email': credentials.email, 'error_message': error_message, 'logging_time': formatted_time(datetime.now(timezone.utc))}, "ERROR")
         logging.exception(f'Exception in get_token_limits: {error_message}')
-        return create_api_response(job_status, message=message, error=error_message)
+        # The full text is in the log above; the browser only needs to know it failed.
+        return create_api_response(job_status, message=message, error="Token limits are unavailable right now.")
         
 if __name__ == "__main__":
     uvicorn.run(app)

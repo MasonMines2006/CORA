@@ -2,7 +2,9 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from src.learning.review_models import LastLesson, ReviewSummary
 
 
 Difficulty = Literal["easy", "medium", "hard"]
@@ -34,13 +36,31 @@ class DashboardRecommendation(ConceptProgress):
     reason: str
 
 
+class CourseStats(BaseModel):
+    """Whole-course counts for Home, over published material only.
+
+    Counted directly in Neo4j rather than derived from the dashboard's concept
+    sample, which is truncated and would undercount documents and double-count
+    passages shared by several concepts.
+    """
+
+    documents: int = 0
+    passages: int = 0
+    concepts: int = 0
+
+
 class LearningDashboard(BaseModel):
+    # Every concept in the published course, not just the ones in `concepts`.
     total_concepts: int
     started_concepts: int
     mastered_concepts: int
     average_mastery: float
     recommended: DashboardRecommendation | None = None
     concepts: list[ConceptProgress] = Field(default_factory=list)
+    # Home's "cards due" card and "pick up where you left off" card.
+    review: ReviewSummary = Field(default_factory=ReviewSummary)
+    last_lesson: LastLesson | None = None
+    course: CourseStats = Field(default_factory=CourseStats)
 
 
 class SourcePassage(BaseModel):
@@ -58,6 +78,12 @@ class NetworkNode(BaseModel):
     id: str
     name: str
     labels: list[str] = Field(default_factory=list)
+    # The Explore artboard sizes each node by passage count, filters by source
+    # document, and colours by learning state, so all three travel with the node.
+    chunk_count: int = 0
+    document_count: int = 0
+    sources: list[str] = Field(default_factory=list)
+    mastery: "Mastery | None" = None
 
 
 class NetworkRelationship(BaseModel):
@@ -72,8 +98,52 @@ class ConceptNetwork(BaseModel):
     relationships: list[NetworkRelationship] = Field(default_factory=list)
 
 
+class ConceptNeighbour(BaseModel):
+    """A concept linked to the concept hub's centre, for Graph mode and the
+    "Linked concepts" rail."""
+
+    id: str
+    name: str
+    labels: list[str] = Field(default_factory=list)
+    chunk_count: int = 0
+    # The relationship type between the two, and which way it points relative to
+    # the centre: "out" reads "centre CALCULATED_FROM neighbour".
+    relationship: str
+    direction: Literal["out", "in"]
+    # Passages that mention both concepts -- the strength of the link.
+    shared_passages: int = 0
+    # None when the learner never attempted it: the rail draws an em-dash there,
+    # and a 0% Mastery would read as "attempted and got nothing right".
+    mastery: Mastery | None = None
+
+
+class ConceptNeighbourhood(BaseModel):
+    concept: Concept
+    # Every eligible neighbour, not just the ones in `neighbours`.
+    linked_count: int = 0
+    neighbours: list[ConceptNeighbour] = Field(default_factory=list)
+
+
+class ConceptRef(BaseModel):
+    id: str
+    name: str
+
+
+class ConceptSuggestion(BaseModel):
+    concept: Concept
+    # The started concept this suggestion is linked to.
+    because_of: ConceptRef
+    relationship: str
+    shared_passages: int = 0
+    reason: str
+
+
+class ConceptSuggestions(BaseModel):
+    suggestions: list[ConceptSuggestion] = Field(default_factory=list)
+
+
 class LessonBeat(BaseModel):
-    key: Literal["core_idea", "how_it_works", "pulstar_application", "quick_check"]
+    key: Literal["core_idea", "how_it_works", "application", "quick_check"]
     title: str
     content: str
 
@@ -88,8 +158,24 @@ class QuickCheck(BaseModel):
 class GeneratedLesson(BaseModel):
     core_idea: str
     how_it_works: str
-    pulstar_application: str
+    application: str
     quick_check: QuickCheck
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_legacy_application_key(cls, data):
+        """Read lessons cached before the course-neutral rename.
+
+        Lessons generated earlier were stored in `learning_content_cache` with a
+        `pulstar_application` field. Mapping it here keeps those cached rows valid
+        instead of failing validation (which would surface as a 503) or forcing a
+        paid regeneration of every lesson.
+        """
+        if isinstance(data, dict) and "application" not in data and "pulstar_application" in data:
+            # Build a new dict rather than mutating the cached payload in place.
+            renamed = {key: value for key, value in data.items() if key != "pulstar_application"}
+            return {**renamed, "application": data["pulstar_application"]}
+        return data
 
 
 class LessonResponse(BaseModel):
@@ -114,6 +200,16 @@ class GeneratedQuestion(BaseModel):
 
 class GeneratedQuiz(BaseModel):
     questions: list[GeneratedQuestion]
+
+
+class GeneratedFlashcard(BaseModel):
+    question: str
+    answer: str
+    source: str
+
+
+class GeneratedFlashcards(BaseModel):
+    cards: list[GeneratedFlashcard] = Field(min_length=1, max_length=7)
 
 
 class QuizQuestion(BaseModel):

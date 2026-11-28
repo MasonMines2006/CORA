@@ -21,6 +21,7 @@ from langchain_core.messages import HumanMessage, AIMessage
 from langchain_community.chat_message_histories import ChatMessageHistory 
 from langchain_core.callbacks import StdOutCallbackHandler, BaseCallbackHandler
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
+from src.learning.symbol_font import restore_symbol_font
 # LangChain chat models
 from langchain_openai import ChatOpenAI, AzureChatOpenAI
 from langchain_google_vertexai import ChatVertexAI
@@ -33,6 +34,7 @@ from langchain_community.chat_models import ChatOllama
 # Local imports
 from src.llm import get_llm
 from src.shared.common_fn import load_embedding_model, track_token_usage,get_value_from_env
+from src.chat_grounding import read_grounding
 from src.shared.constants import (
     CHAT_SYSTEM_TEMPLATE, CHAT_TOKEN_CUT_OFF, CHAT_ENTITY_VECTOR_MODE,
     CHAT_GLOBAL_VECTOR_FULLTEXT_MODE, CHAT_SEARCH_KWARG_SCORE_THRESHOLD,CHAT_MODE_CONFIG_MAP, CHAT_DEFAULT_MODE, CHAT_GRAPH_MODE,CHAT_EMBEDDING_FILTER_SCORE_THRESHOLD, CHAT_DOC_SPLIT_SIZE, QUESTION_TRANSFORM_TEMPLATE
@@ -40,6 +42,10 @@ from src.shared.constants import (
 load_dotenv() 
 
 EMBEDDING_MODEL = get_value_from_env("EMBEDDING_MODEL", "sentence_transformer")
+
+# What the browser sees when a chat answer fails. Raw exception text stays in the
+# server log: provider errors can quote part of the API key and name internals.
+CHAT_ERROR_MESSAGE = "Couldn't get an answer right now."
 
 class SessionChatHistory:
     history_dict = {}
@@ -213,10 +219,11 @@ def format_documents(documents, model,chat_mode_settings):
                 new_entries = [entry for entry in doc.metadata["communitydetails"] if entry['id'] not in existing_ids]
                 global_communities.extend(new_entries)
 
+            # Restore Symbol-font Greek (U+F072 -> ρ) so the chat LLM can read and quote it.
             formatted_doc = (
                 "Document start\n"
                 f"This Document belongs to the source {source}\n"
-                f"Content: {doc.page_content}\n"
+                f"Content: {restore_symbol_font(doc.page_content)}\n"
                 "Document end\n"
             )
             formatted_docs.append(formatted_doc)
@@ -455,7 +462,13 @@ def process_chat_response(messages, history, question, model, graph, document_na
             result = {"sources": list(), "nodedetails": list(), "entities": list()}
             total_tokens = 0
             formatted_docs = ""
-        
+
+        # Did the model answer from the passages, or say the material doesn't cover it?
+        # Strips the [NOT_IN_MATERIAL] marker so it never reaches the screen or the chat history.
+        content, grounded = read_grounding(content)
+        if not docs:
+            grounded = False
+
         ai_response = AIMessage(content=content)
         messages.append(ai_response)
 
@@ -477,23 +490,27 @@ def process_chat_response(messages, history, question, model, graph, document_na
                 "mode": chat_mode_settings["mode"],
                 "entities": result["entities"],
                 "metric_details": metric_details,
+                # False when the published material didn't cover the question
+                # (see src/chat_grounding.py); the Ask screen relies on it.
+                "grounded": grounded,
             },
             
             "user": "chatbot"
         }
     
-    except Exception as e:
-        logging.exception(f"Error processing chat response at {datetime.now()}: {str(e)}")
+    except Exception:
+        # logging.exception records the full traceback and message server-side.
+        logging.exception(f"Error processing chat response at {datetime.now()}")
         return {
             "session_id": "",
-            "message": "Something went wrong",
+            "message": CHAT_ERROR_MESSAGE,
             "info": {
                 "metrics" : [],
                 "sources": [],
                 "nodedetails": [],
                 "total_tokens": 0,
                 "response_time": 0,
-                "error": f"{type(e).__name__}: {str(e)}",
+                "error": CHAT_ERROR_MESSAGE,
                 "mode": chat_mode_settings["mode"],
                 "entities": [],
                 "metric_details": {},
@@ -614,18 +631,19 @@ def process_graph_response(model, graph, question, messages, history):
         
         return result
     
-    except Exception as e:
-        logging.exception(f"Error processing graph response at {datetime.now()}: {str(e)}")
+    except Exception:
+        logging.exception(f"Error processing graph response at {datetime.now()}")
         return {
-            "session_id": "",  
-            "message": "Something went wrong",
+            "session_id": "",
+            "message": CHAT_ERROR_MESSAGE,
             "info": {
-                "model": model_version,
+                # Not model_version: it is unset when create_graph_chain is what failed.
+                "model": "",
                 "cypher_query": "",
                 "context": "",
                 "mode": "graph",
                 "response_time": 0,
-                "error": f"{type(e).__name__}: {str(e)}"
+                "error": CHAT_ERROR_MESSAGE
             },
             "user": "chatbot"
         }
