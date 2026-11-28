@@ -29,7 +29,10 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from jose import JWTError, jwt
+# PyJWT (imported as `jwt`). It replaced python-jose, which has a critical
+# algorithm-confusion advisory with no patched release.
+import jwt
+from jwt import PyJWTError
 
 ALGORITHM = "HS256"
 ISSUER = "cora"
@@ -76,7 +79,7 @@ def read_session_token(token: str) -> dict:
         # `algorithms=[ALGORITHM]` matters: it refuses "alg: none" and any other
         # algorithm an attacker might put in the token header.
         claims = jwt.decode(token, jwt_secret(), algorithms=[ALGORITHM], issuer=ISSUER)
-    except JWTError as exc:
+    except PyJWTError as exc:  # base class for every PyJWT decode/verify failure
         raise InvalidSessionToken("Invalid or expired session") from exc
     if (
         not isinstance(claims.get("uid"), int)
