@@ -19,7 +19,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from jose import jwt
+import jwt  # PyJWT
 
 from src.local_auth import passwords, tokens
 from src.local_auth.rate_limit import SlidingWindowLimiter
@@ -130,7 +130,8 @@ class SessionTokenTests(unittest.TestCase):
 
     def test_unsigned_alg_none_token_is_refused(self):
         # The classic JWT trick: claim "no signature needed".
-        unsigned = jwt.encode({"sub": "cora|1", "uid": 1, "ver": 0, "iss": tokens.ISSUER}, "", algorithm="HS256")
+        # Any key will do: only the payload is reused below. (PyJWT refuses an empty key.)
+        unsigned = jwt.encode({"sub": "cora|1", "uid": 1, "ver": 0, "iss": tokens.ISSUER}, "k" * 48, algorithm="HS256")
         header_none = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0"
         _, payload, _ = unsigned.split(".")
 
