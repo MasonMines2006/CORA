@@ -6,7 +6,20 @@ This page has two parts:
 - **Part A: for Mason.** Rebuild the local database, which was lost, then package it for Wu.
 - **Part B: for Dr. Wu.** Run CORA on his own machine from a clone plus a graph file.
 
-Written 2026-11-28 by Claude, overnight.
+Written 2026-11-28 by Claude.
+
+**Status at 11:00 on 2026-11-28:** Part A steps A1–A5 are done.
+- New OpenAI key: works.
+- Ingestion: all 26 PDFs, 314 passages, 1,245 concepts.
+- Search indexes: online.
+- Published: 18 documents. The 5 answer keys stay in draft. 3 image-only PDFs had no
+  readable text, so there was nothing to publish (Co-60 decay series, Chart of Nuclides
+  bottom section, Table 3-11).
+- Mason's admin account: created.
+- Screenshots: in `berkeley-screenshots/` (git-ignored).
+- Graph export: `cora-graph.cypher` (git-ignored, restore tested).
+
+Left to do: A6 (push) and A7 (send Wu the files).
 
 ---
 
@@ -169,12 +182,27 @@ the two files Mason sends you: `backend/.env` (without keys) and `cora-graph.cyp
    If the frontend build hangs on `ESOCKETTIMEDOUT`, stop it (Ctrl+C) and run `make dev`
    again. The Makefile already disables BuildKit to avoid this.
 
-4. **Load the course graph**
+4. **Load the course graph** (the import takes about 8 minutes and prints nothing while it runs)
 
    ```bash
    docker cp cora-graph.cypher neo4j-dev:/var/lib/neo4j/import/cora-graph.cypher
    docker exec neo4j-dev cypher-shell -u neo4j -p password -f /var/lib/neo4j/import/cora-graph.cypher
    ```
+
+   Then create the search index the export can't carry. Ask and lessons need it:
+
+   ```bash
+   docker exec neo4j-dev cypher-shell -u neo4j -p password "CREATE VECTOR INDEX \`vector\` IF NOT EXISTS FOR (c:Chunk) ON (c.embedding) OPTIONS {indexConfig: {\`vector.dimensions\`: 1536, \`vector.similarity_function\`: 'cosine'}};"
+   ```
+
+   Check it worked. You should see 2123 nodes and 18 published documents:
+
+   ```bash
+   docker exec neo4j-dev cypher-shell -u neo4j -p password "MATCH (n) RETURN count(n); MATCH (d:Document {publicationStatus:'published'}) RETURN count(d);"
+   ```
+
+   This restore was tested on 2026-11-28 in a clean Neo4j 5.23 container. The counts matched
+   exactly.
 
 5. **Make yourself an admin**
 
@@ -186,6 +214,14 @@ the two files Mason sends you: `backend/.env` (without keys) and `cora-graph.cyp
 
 6. **Use it** at http://localhost:8080. Student view: `/student`. Admin: sidebar → Materials,
    Enrollment & invites, People.
+
+**If something looks wrong:**
+- **The course graph is blank** and the browser console says "Failed to fetch a worker
+  script": this happens on the first start after a fresh install. Run
+  `docker restart frontend-dev`, wait 30 seconds, then reload the page.
+- **The first page load, lesson or quiz is slow.** The dashboard takes about 10 s the first
+  time. A new lesson or quiz takes 20–30 s while the model writes it, and is cached after
+  that. Open one lesson and one quiz before presenting so they load instantly on stage.
 
 **Important:**
 - **Never run `docker compose down -v`.** `-v` deletes the database volumes.
