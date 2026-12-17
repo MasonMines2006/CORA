@@ -4,8 +4,19 @@
    was imported from Home.tsx its `*{border-width:0}` and `button{...}` resets
    silently killed Tailwind's `border`, `shadow-*`, `p-*` and `bg-*` utilities
    app-wide -- every card rendered borderless and shadowless with no error.
-   Importing it into a named layer BELOW utilities restores normal precedence. */
-@layer ndl, theme, base, components, utilities;
+   Importing it into a named layer BELOW utilities restores normal precedence.
+
+   Where `ndl` sits matters too. Between layers, ORDER beats specificity: a rule in a
+   later layer wins even against a more specific selector in an earlier one.
+   - `ndl` must come AFTER `base`. Tailwind v4's preflight lives in `base` (v4 ignores
+     `corePlugins.preflight: false` in tailwind.config.js) and resets
+     `button { background: transparent; padding: 0; border-radius: 0 }`. With `ndl`
+     first, that plain `button` rule beat `.ndl-btn`, and every graph-builder (/app)
+     button, checkbox and drawer rendered unstyled.
+   - `cora-base` holds CORA's own element rules (body font, focus ring). It comes
+     after `ndl` so NDL's bundled reset can't undo them.
+   - `components` and `utilities` stay last, so Tailwind classes still win over NDL. */
+@layer theme, base, ndl, cora-base, components, utilities;
 
 @import 'tailwindcss';
 @import '@neo4j-ndl/base/lib/neo4j-ds-styles.css' layer(ndl);
@@ -65,7 +76,8 @@ body {
    `components` sits under `utilities`, so a utility on the same element wins.
    ------------------------------------------------------------------------ */
 
-@layer base {
+/* `cora-base`, not `base`: see the layer-order comment at the top of this file. */
+@layer cora-base {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
