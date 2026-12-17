@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CORA · grad student onboarding</title>
+<!--
+  CORA onboarding deck: one self-contained file, same engine and type system as the
+  COMP 590H PIVOT site (masonmines2006.github.io/590_agents/slides/).
+  Keys:  → / Space / click = next step   ← = back   Home/End
+         N = presenter view (notes, next slide, timer)   M = toggle motion
+  Fonts load from Google Fonts when online and fall back to system condensed fonts offline.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ink:#0f172a; --ink2:#334155; --mute:#64748b; --faint:#94a3b8; --line:#e2e8f0; --wash:#f8fafc;
+  --surface:#fcfcfb;
+  /* CORA red replaces PIVOT's violet as the accent; the rest are CORA's semantic colours (docs/STUDENT_UI.md) */
+  --b:#dc2626; --b2:#fecaca; --b3:#fef2f2;
+  --good:#059669; --goodw:#ecfdf5; --amber:#b45309; --amberw:#fffbeb; --teal:#0f766e; --tealw:#f0fdfa;
+  --display:"Big Shoulders Display","Avenir Next Condensed","Helvetica Neue Condensed","Arial Narrow",sans-serif;
+  --body:"Instrument Sans","Avenir Next","Helvetica Neue",Arial,sans-serif;
+  --mono:"Martian Mono","SF Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#0b1020;color:var(--ink);font-family:var(--body);display:grid;place-items:center;overflow:hidden}
+#stage{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;container-type:inline-size;
+  background:var(--surface);overflow:hidden;user-select:none;cursor:pointer}
+.slide{position:absolute;inset:0;padding:4cqw 5cqw;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
+.slide.on{opacity:1;visibility:visible;transition:opacity .45s ease}
+.eyebrow{font-family:var(--mono);font-size:.95cqw;letter-spacing:.16em;text-transform:uppercase;color:var(--b)}
+h1{font-family:var(--display);font-weight:800;font-size:4.6cqw;line-height:.95;margin:.6cqw 0 0;letter-spacing:.005em}
+h1 em{font-style:normal;color:var(--b)}
+.viz{flex:1;min-height:0;position:relative;margin-top:2cqw}
+.foot{position:absolute;left:5cqw;right:5cqw;bottom:1.6cqw;display:flex;justify-content:space-between;
+  font-family:var(--mono);font-size:.75cqw;color:var(--faint);letter-spacing:.08em}
+#progress{position:absolute;left:0;bottom:0;height:.25cqw;background:var(--b);transition:width .4s ease;z-index:5}
+.click{opacity:0;transform:translateY(.6cqw);transition:opacity .45s ease,transform .45s ease}
+.click.in{opacity:1;transform:none}
+.k{font-family:var(--mono);font-size:.85cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.chip{font-family:var(--mono);font-size:.85cqw;padding:.35cqw .7cqw;border-radius:2cqw;background:var(--wash);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.chip.r{background:var(--b3);border-color:var(--b2);color:var(--b)}
+.chip.g{background:var(--goodw);border-color:#a7f3d0;color:var(--good)}
+.chip.a{background:var(--amberw);border-color:#fde68a;color:var(--amber)}
+.chip.t{background:var(--tealw);border-color:#99f6e4;color:var(--teal)}
+.card{background:#fff;border:1px solid var(--line);border-radius:1.2cqw;box-shadow:0 .5cqw 1.4cqw rgba(15,23,42,.06)}
+code,.code{font-family:var(--mono)}
+
+/* ---------- title / dividers / agenda (from the PIVOT deck) ---------- */
+.title-wrap{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:0 5cqw}
+.title-wrap .t1{font-family:var(--display);font-weight:800;font-size:15cqw;line-height:.8;letter-spacing:-.01em}
+.title-wrap .t1 span{color:var(--b)}
+.title-wrap .t2{font-family:var(--mono);font-size:1.15cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:1.4cqw}
+.title-wrap .t3{font-size:1.5cqw;color:var(--ink2);margin-top:2.4cqw;line-height:1.45}
+.title-wrap .t3 b{color:var(--ink)}
+.divider{justify-content:center}
+.divider .num{font-family:var(--display);font-weight:800;font-size:16cqw;line-height:.8;color:var(--b3);-webkit-text-stroke:.18cqw var(--b)}
+.divider .name{font-family:var(--display);font-weight:800;font-size:7cqw;line-height:.9;margin-top:1cqw}
+.divider .sub{font-size:1.6cqw;color:var(--ink2);margin-top:1.4cqw;max-width:62cqw}
+.rail{position:absolute;left:5cqw;right:5cqw;bottom:5.5cqw;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4cqw}
+.rail div{border-top:.35cqw solid var(--line);padding-top:.8cqw;font-family:var(--mono);font-size:.95cqw;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.rail div b{display:block;font-family:var(--display);font-size:2.2cqw;letter-spacing:0;color:inherit}
+.rail div.on{border-top-color:var(--b);color:var(--b)}
+.agenda .rail{position:static;margin-top:5cqw;gap:2cqw}
+.agenda .rail div{color:var(--ink2);font-size:1.1cqw}
+.agenda .rail div b{font-size:4cqw;color:var(--b)}
+.agenda .rail div span{display:block;font-family:var(--body);text-transform:none;letter-spacing:0;font-size:1.3cqw;color:var(--mute);margin-top:.6cqw;line-height:1.4}
+.agenda .rail div.big{border-top-width:.7cqw}
+
+/* ---------- title graph: edges draw in, nodes pop, one concept lights up ---------- */
+#title-graph{width:100%;height:auto;overflow:visible}
+#title-graph line{stroke:#cbd5e1;stroke-width:2;stroke-dasharray:300;stroke-dashoffset:300}
+.on #title-graph line{animation:draw 1.2s ease forwards;animation-delay:calc(var(--i)*.12s)}
+#title-graph circle{fill:#fff;stroke:var(--faint);stroke-width:2.5;transform-box:fill-box;transform-origin:center;transform:scale(0)}
+.on #title-graph circle{animation:pop .5s cubic-bezier(.2,.8,.2,1.4) forwards;animation-delay:calc(.4s + var(--i)*.1s)}
+#title-graph circle.hot{fill:var(--b3);stroke:var(--b);stroke-width:3.5}
+.on #title-graph circle.hot{animation:pop .5s cubic-bezier(.2,.8,.2,1.4) forwards 1.8s,pulse 2.4s ease-in-out infinite 2.4s}
+#title-graph text{font-family:var(--mono);font-size:13px;fill:var(--mute);opacity:0}
+.on #title-graph text{animation:fade .6s ease forwards 2.2s}
+#title-graph .cite{fill:var(--b);font-size:14px}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{transform:scale(1)}}
+@keyframes fade{to{opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+
+/* ---------- pipeline (what CORA is) ---------- */
+.flow{position:absolute;inset:0 0 4.5cqw;display:grid;grid-template-columns:repeat(4,1fr);gap:2.6cqw}
+.fcard{position:relative;padding:1.6cqw;display:flex;flex-direction:column;gap:.8cqw}
+.fcard > b{font-family:var(--display);font-size:4.2cqw;line-height:1;color:var(--b)}
+.fcard .t{font-family:var(--display);font-weight:800;font-size:2.3cqw;line-height:1.05}
+.fcard .s{font-size:1.35cqw;line-height:1.4;color:var(--ink2)}
+.fcard .n{margin-top:auto;font-family:var(--mono);font-size:.9cqw;color:var(--mute)}
+.fcard .n strong{display:block;font-family:var(--display);font-size:3cqw;color:var(--ink);letter-spacing:0}
+.fcard:not(:last-child)::after{content:"→";position:absolute;right:-2.1cqw;top:42%;font-size:2cqw;color:var(--faint)}
+.fcard.gate{border-color:var(--b);border-width:2px;background:var(--b3)}
+.stack{position:absolute;left:0;right:0;bottom:0;display:flex;gap:.6cqw;align-items:center;flex-wrap:nowrap}
+.stack .chip{font-size:.78cqw}
+
+/* ---------- page tour ---------- */
+.tour{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;gap:1.4cqw}
+.page{padding:1.3cqw 1.3cqw 1.2cqw;display:flex;flex-direction:column;gap:.6cqw;position:relative}
+.page .no{position:absolute;right:1.1cqw;top:.9cqw;font-family:var(--display);font-weight:800;font-size:2.4cqw;color:var(--line)}
+.page svg{width:3.4cqw;height:3.4cqw}
+.page .t{font-family:var(--display);font-weight:800;font-size:2.1cqw;line-height:1}
+.page .s{font-size:1.15cqw;line-height:1.4;color:var(--ink2)}
+.page .r{margin-top:auto;font-family:var(--mono);font-size:.8cqw;color:var(--faint)}
+.page.admin{background:var(--wash);border-style:dashed}
+.page.admin .t{color:var(--teal)}
+.page.new{border-color:var(--b);border-width:2px}
+
+/* ---------- shared mock UI ---------- */
+.mock{position:relative;padding:1.6cqw 1.8cqw;font-size:1.3cqw;line-height:1.4;color:var(--ink2)}
+.mock .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:1cqw}
+.opt{display:flex;gap:.9cqw;align-items:center;padding:.7cqw 1cqw;border:1px solid var(--line);border-radius:.8cqw;margin-top:.6cqw;background:#fff}
+.opt .l{font-family:var(--mono);font-weight:500;width:2cqw;height:2cqw;border-radius:50%;display:grid;place-items:center;background:var(--wash);font-size:.9cqw;flex:none}
+.cursor{position:absolute;width:1.6cqw;height:1.6cqw;border-radius:50%;background:rgba(15,23,42,.25);border:.2cqw solid var(--ink);left:70%;top:20%;opacity:0;z-index:3}
+
+/* MCQ today: cursor → pick B → correct → explanation → mastery bar grows. 8 s loop. */
+.mcq .cursor{}
+.on .mcq .cursor{animation:mcqCursor 8s ease-in-out infinite}
+@keyframes mcqCursor{0%{opacity:0;left:75%;top:8%}10%{opacity:1}28%{left:30%;top:42%;transform:scale(1)}31%{transform:scale(.7)}34%{transform:scale(1)}60%{opacity:1;left:30%;top:42%}66%,100%{opacity:0;left:30%;top:42%}}
+.on .mcq .pick{animation:mcqPick 8s ease infinite}
+@keyframes mcqPick{0%,30%{background:#fff;border-color:var(--line)}32%,92%{background:var(--goodw);border-color:var(--good)}100%{background:#fff;border-color:var(--line)}}
+.on .mcq .pick .l{animation:mcqL 8s ease infinite}
+@keyframes mcqL{0%,30%{background:var(--wash);color:var(--ink2)}32%,92%{background:var(--good);color:#fff}100%{background:var(--wash)}}
+.mcq .verdict,.mcq .why{opacity:0}
+.on .mcq .verdict{animation:show1 8s ease infinite}
+.on .mcq .why{animation:show2 8s ease infinite}
+@keyframes show1{0%,36%{opacity:0;transform:translateY(.4cqw)}40%,92%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes show2{0%,46%{opacity:0;transform:translateY(.4cqw)}52%,92%{opacity:1;transform:none}100%{opacity:0}}
+.meter{margin-top:1.2cqw;display:grid;grid-template-columns:auto 1fr auto;gap:1cqw;align-items:center;font-family:var(--mono);font-size:.9cqw;color:var(--mute)}
+.meter .tube{height:.9cqw;border-radius:1cqw;background:var(--line);overflow:hidden}
+.meter .fill{height:100%;width:100%;background:var(--amber);transform-origin:left;transform:scaleX(.42)}
+.on .mcq .fill{animation:mFill 8s ease infinite}
+@keyframes mFill{0%,58%{transform:scaleX(.42);background:var(--amber)}70%,92%{transform:scaleX(.58);background:var(--amber)}100%{transform:scaleX(.42)}}
+.meter .pct::after{content:"42%"}
+.on .mcq .pct::after{animation:pct 8s steps(1) infinite}
+@keyframes pct{0%{content:"42%"}64%{content:"58%"}100%{content:"42%"}}
+.two{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1.15fr;gap:4cqw;align-items:center}
+.points{display:grid;gap:1.6cqw;font-size:1.6cqw;line-height:1.4;color:var(--ink2)}
+.points b{display:block;font-family:var(--display);font-weight:800;font-size:2.2cqw;color:var(--ink);line-height:1.05;margin-bottom:.2cqw}
+
+/* ---------- evals ---------- */
+.layers{position:absolute;inset:0 0 7.5cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw}
+.layer{padding:1.8cqw;display:flex;flex-direction:column;gap:.8cqw}
+.layer .v{font-family:var(--display);font-weight:800;font-size:7cqw;line-height:.85;color:var(--ink)}
+.layer .t{font-family:var(--display);font-weight:800;font-size:2.1cqw;line-height:1.05}
+.layer .s{font-size:1.25cqw;line-height:1.45;color:var(--ink2)}
+.layer .chips{margin-top:auto;display:flex;flex-wrap:wrap;gap:.5cqw}
+.gap{position:absolute;left:0;right:0;bottom:0;padding:1.2cqw 1.6cqw;border-radius:1cqw;background:var(--b3);border:1px solid var(--b2);font-size:1.5cqw;color:var(--ink)}
+.gap b{color:var(--b)}
+.ksweep{position:absolute;inset:0;display:grid;grid-template-columns:1.25fr 1fr;gap:3cqw}
+.ksweep svg{width:100%;height:100%;overflow:visible}
+.ax{stroke:var(--faint);stroke-width:1.5}
+.grid line{stroke:var(--line)}
+.lab{font-family:var(--mono);font-size:13px;fill:var(--mute)}
+.curve{fill:none;stroke:var(--b);stroke-width:4;stroke-linecap:round;stroke-dasharray:900;stroke-dashoffset:900}
+.on .curve{animation:draw 2.4s cubic-bezier(.4,0,.2,1) forwards .3s}
+.decl{fill:none;stroke:var(--amber);stroke-width:2.5;stroke-dasharray:6 6;opacity:0}
+.on .decl{animation:fade .8s ease forwards 2.2s}
+.kdot{fill:#fff;stroke:var(--b);stroke-width:3;opacity:0}
+.on .kdot{animation:fade .3s ease forwards;animation-delay:calc(.3s + var(--i)*.28s)}
+.plateau{opacity:0}.on .plateau{animation:fade .8s ease forwards 2.8s}
+.illus{justify-self:start;font-family:var(--mono);font-size:.85cqw;letter-spacing:.12em;color:var(--b);border:.15cqw solid var(--b);padding:.3cqw .7cqw;border-radius:.4cqw;transform:rotate(-3deg);display:inline-block;background:#fff}
+.facts{display:grid;gap:1.1cqw;align-content:start;font-size:1.3cqw;line-height:1.45;color:var(--ink2)}
+.facts div{padding:1cqw 1.3cqw;background:var(--wash);border-radius:.8cqw}
+.facts b{display:block;font-family:var(--mono);font-size:.85cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--b);margin-bottom:.3cqw}
+.cmd{font-family:var(--mono);font-size:.95cqw;background:#0b1020;color:#cbd5e1;padding:1cqw 1.3cqw;border-radius:.8cqw}
+.cmd span{color:#fca5a5}
+
+/* variants fan-out (NURETH-22 plan) */
+.vplan{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:2.4cqw;align-items:center}
+.qc{padding:1.3cqw 1.5cqw;font-size:1.25cqw;line-height:1.45;color:var(--ink2)}
+.qc .n{font-family:var(--mono);font-weight:500;color:var(--b)}
+.qc .key{margin-top:.8cqw;padding-top:.7cqw;border-top:1px dashed var(--line);font-family:var(--mono);font-size:1cqw;color:var(--ink)}
+.anchor{text-align:center;display:grid;gap:1cqw;justify-items:center}
+.anchor .ring{width:10cqw;height:10cqw;border-radius:50%;border:.35cqw solid var(--line);display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:4cqw;color:var(--faint);position:relative}
+.on .anchor .ring{animation:ringOk 6s ease infinite}
+@keyframes ringOk{0%,30%{border-color:var(--line);color:var(--faint)}40%,100%{border-color:var(--good);color:var(--good)}}
+.anchor .ring::before{content:"";position:absolute;inset:-.35cqw;border-radius:50%;border:.35cqw solid transparent;border-top-color:var(--b)}
+.on .anchor .ring::before{animation:spin 1s linear 3,fadeOut .2s ease forwards 2.4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeOut{to{opacity:0}}
+.anchor .s{font-size:1.2cqw;color:var(--ink2);line-height:1.4;max-width:18cqw}
+.fan{position:relative;height:100%}
+.fan .qc{position:absolute;left:0;right:0;opacity:0;font-size:1.05cqw;padding:1cqw 1.2cqw}
+.fan .qc .key{font-size:.9cqw}
+.on .fan .qc{animation:fanIn .7s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(2.6s + var(--i)*.35s)}
+@keyframes fanIn{from{opacity:0;transform:translateX(-4cqw) scale(.9)}to{opacity:1;transform:none}}
+
+
+/* PIE: setups row, results bars */
+.arms{display:flex;gap:.8cqw;align-items:center;flex-wrap:nowrap}
+.arm{display:inline-flex;gap:.5cqw;align-items:center;font-size:1.15cqw;color:var(--ink2);padding:.4cqw .8cqw .4cqw .4cqw;border:1px solid var(--line);border-radius:2cqw;background:#fff;white-space:nowrap}
+.arm b{font-family:var(--mono);font-size:.85cqw;color:#fff;background:var(--c);border-radius:1cqw;padding:.15cqw .5cqw}
+.bar{transform-box:fill-box;transform-origin:bottom;transform:scaleY(0)}
+.on .bar{animation:barUp .9s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.2s + var(--i)*.12s)}
+@keyframes barUp{to{transform:scaleY(1)}}
+.ci line{stroke:var(--ink);stroke-width:1.5}
+.ci,.val{opacity:0}
+.on .ci,.on .val{animation:fade .4s ease forwards;animation-delay:calc(1.3s + var(--i)*.06s)}
+.val{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+.grp{font-family:var(--mono);font-size:14px;fill:var(--mute)}
+.target{stroke:var(--b);stroke-width:2;stroke-dasharray:6 6}
+.target-lab{fill:var(--b)}
+
+/* ---------- projects board ---------- */
+.board{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:1.4cqw}
+.proj{padding:1.3cqw 1.4cqw;display:flex;flex-direction:column;gap:.5cqw;position:relative;transition:transform .5s ease,box-shadow .5s ease,border-color .5s}
+.proj .no{font-family:var(--display);font-weight:800;font-size:3cqw;line-height:.9;color:var(--faint)}
+.proj .t{font-family:var(--display);font-weight:800;font-size:1.95cqw;line-height:1.02}
+.proj .s{font-size:1.1cqw;line-height:1.4;color:var(--ink2)}
+.proj .tags{margin-top:auto;display:flex;gap:.4cqw;flex-wrap:wrap}
+.proj .tags .chip{font-size:.75cqw}
+.proj .star{position:absolute;right:1cqw;top:1cqw;font-family:var(--mono);font-size:.75cqw;letter-spacing:.12em;color:#fff;background:var(--b);padding:.25cqw .6cqw;border-radius:.4cqw;opacity:0;transform:scale(.6);transition:all .4s cubic-bezier(.2,.8,.2,1.4)}
+.board.pick .proj.rec{border-color:var(--b);border-width:2px;transform:translateY(-.5cqw);box-shadow:0 1cqw 2.4cqw rgba(220,38,38,.14)}
+.board.pick .proj.rec .no{color:var(--b)}
+.board.pick .proj.rec .star{opacity:1;transform:none}
+.board.pick .proj:not(.rec){opacity:.55}
+.proj.ask{background:var(--wash);border-style:dashed;justify-content:center;align-items:flex-start}
+
+/* three starter projects */
+.starts{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw}
+.start{padding:1.6cqw 1.7cqw;display:flex;flex-direction:column;gap:1cqw;border-top:.5cqw solid var(--b)}
+.start .no{font-family:var(--mono);font-size:.9cqw;letter-spacing:.14em;color:var(--b)}
+.start .t{font-family:var(--display);font-weight:800;font-size:2.6cqw;line-height:1}
+.start .blk{font-size:1.2cqw;line-height:1.45;color:var(--ink2)}
+.start .blk .k{display:block;margin-bottom:.2cqw}
+.start .files{margin-top:auto;display:flex;flex-direction:column;gap:.4cqw}
+.start .files code{font-size:.85cqw;color:var(--ink);background:var(--wash);border:1px solid var(--line);border-radius:.4cqw;padding:.25cqw .5cqw;align-self:flex-start}
+
+/* ---------- quizzes beyond MCQ: four animated mock-ups ---------- */
+.qgrid{position:absolute;inset:0 0 3.4cqw;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1.4cqw}
+.qm{padding:1.2cqw 1.5cqw;display:grid;grid-template-columns:15cqw 1fr;gap:1.4cqw;overflow:hidden}
+.qm .info .t{font-family:var(--display);font-weight:800;font-size:2.1cqw;line-height:1}
+.qm .info .s{font-size:1.1cqw;line-height:1.4;color:var(--ink2);margin-top:.5cqw}
+.qm .info .chip{display:inline-block;margin-top:.8cqw;font-size:.72cqw}
+.stagebox{position:relative;background:var(--wash);border-radius:.9cqw;border:1px solid var(--line);overflow:hidden;font-size:1cqw;color:var(--ink2)}
+.qnote{position:absolute;left:0;right:0;bottom:0;font-size:1.15cqw;color:var(--mute)}
+
+/* numeric with tolerance: digits type in, then the answer lands inside the ±1% band */
+.num .prompt{position:absolute;left:1.2cqw;top:1cqw;right:1.2cqw;line-height:1.35}
+.num .box{position:absolute;left:1.2cqw;top:5.4cqw;height:2.6cqw;width:12cqw;border:1px solid var(--faint);border-radius:.5cqw;background:#fff;font-family:var(--mono);font-size:1.3cqw;display:flex;align-items:center;padding:0 .6cqw;color:var(--ink)}
+.num .typed{display:inline-block;overflow:hidden;white-space:nowrap;width:0}
+.on .num .typed{animation:type 7s steps(5) infinite}
+@keyframes type{0%,8%{width:0}30%,92%{width:5ch}100%{width:0}}
+.num .unit{margin-left:.4cqw;color:var(--mute)}
+.num .line{position:absolute;left:14.5cqw;right:1.5cqw;top:6.7cqw;height:.15cqw;background:var(--faint)}
+.num .band{position:absolute;left:44%;width:12%;top:-.7cqw;height:1.5cqw;background:rgba(5,150,105,.18);border-left:2px solid var(--good);border-right:2px solid var(--good)}
+.num .keym{position:absolute;left:50%;top:-1.3cqw;width:.2cqw;height:2.7cqw;background:var(--good)}
+.num .ans{position:absolute;left:10%;top:-.55cqw;width:1.2cqw;height:1.2cqw;border-radius:50%;background:var(--b);opacity:0}
+.on .num .ans{animation:land 7s cubic-bezier(.3,.7,.3,1) infinite}
+@keyframes land{0%,32%{left:5%;opacity:0}36%{opacity:1}52%,92%{left:48%;opacity:1;background:var(--good)}100%{opacity:0}}
+.num .ticks{position:absolute;left:14.5cqw;right:1.5cqw;top:8cqw;display:flex;justify-content:center;font-family:var(--mono);font-size:.75cqw;color:var(--faint)}
+.num .ok{position:absolute;right:1.2cqw;bottom:1cqw;opacity:0}
+.on .num .ok{animation:show1b 7s ease infinite}
+@keyframes show1b{0%,52%{opacity:0;transform:scale(.7)}56%,92%{opacity:1;transform:none}100%{opacity:0}}
+
+/* ordering: shuffled steps slide into the right order */
+.ord .it{position:absolute;left:1.2cqw;right:1.2cqw;height:2.1cqw;border-radius:.5cqw;background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:.7cqw;padding:0 .7cqw;font-size:1cqw;color:var(--ink);top:.9cqw}
+.ord .it .g{font-family:var(--mono);color:var(--faint)}
+.ord .it{transform:translateY(var(--a))}
+.on .ord .it{animation:reorder 7s cubic-bezier(.5,0,.3,1) infinite}
+@keyframes reorder{0%,18%{transform:translateY(var(--a));border-color:var(--line)}48%,60%{transform:translateY(var(--b));border-color:var(--line)}66%,92%{transform:translateY(var(--b));border-color:var(--good);background:var(--goodw)}100%{transform:translateY(var(--a))}}
+
+/* source page: the page slides in, a highlight sweeps the cited lines */
+.src .pg{position:absolute;left:1.2cqw;top:.9cqw;bottom:.9cqw;width:11cqw;background:#fff;border:1px solid var(--line);border-radius:.3cqw;box-shadow:0 .3cqw .8cqw rgba(15,23,42,.08);padding:.8cqw .7cqw}
+.on .src .pg{animation:slideIn 7s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes slideIn{0%{transform:translateY(110%)}14%,92%{transform:none}100%{transform:translateY(110%)}}
+.src .ln{height:.38cqw;background:var(--line);border-radius:1cqw;margin:.4cqw 0}
+.src .fig{height:3.2cqw;margin:.6cqw 0;border:1px dashed var(--faint);border-radius:.2cqw;display:grid;place-items:center;font-family:var(--mono);font-size:.6cqw;color:var(--faint)}
+.src .hl{position:absolute;left:.5cqw;right:.5cqw;top:5.4cqw;height:1.5cqw;background:rgba(245,158,11,.35);transform-origin:left;transform:scaleX(0);border-radius:.2cqw}
+.on .src .hl{animation:sweep 7s ease infinite}
+@keyframes sweep{0%,22%{transform:scaleX(0)}38%,92%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+.src .q{position:absolute;left:13.6cqw;right:1cqw;top:1cqw;line-height:1.4}
+.src .tag{position:absolute;left:13.6cqw;bottom:1cqw;opacity:0}
+.on .src .tag{animation:show2b 7s ease infinite}
+@keyframes show2b{0%,40%{opacity:0}46%,92%{opacity:1}100%{opacity:0}}
+
+/* label the diagram: a label flies to its pin and snaps green */
+.lbl svg{position:absolute;left:1cqw;top:.8cqw;width:58%;height:calc(100% - 1.6cqw)}
+.lbl .pin{position:absolute;width:1cqw;height:1cqw;border-radius:50%;border:.2cqw solid var(--b);background:#fff;left:21%;top:28%}
+.lbl .pin.p2{left:46%;top:62%}
+.lbl .tray{position:absolute;right:1cqw;top:.9cqw;display:grid;gap:.5cqw}
+.lbl .chip{font-size:.75cqw}
+.lbl .fly{position:absolute;right:1cqw;top:.9cqw;font-size:.75cqw;z-index:2}
+.on .lbl .fly{animation:fly 7s cubic-bezier(.5,0,.3,1) infinite}
+@keyframes fly{0%,16%{transform:none}46%,92%{transform:translate(calc(-1 * var(--dx)),var(--dy));background:var(--goodw);border-color:var(--good);color:var(--good)}100%{transform:none}}
+.lbl .ghost{visibility:hidden}
+
+/* ---------- first weeks timeline ---------- */
+.tl{position:absolute;left:0;right:0;top:0;height:21cqw}
+.tl .rule{position:absolute;left:0;right:0;top:3cqw;height:.3cqw;background:var(--line)}
+.tl .prog{position:absolute;left:0;top:3cqw;height:.3cqw;width:100%;background:var(--b);transform-origin:left;transform:scaleX(0)}
+.on .tl .prog{animation:grow 3s cubic-bezier(.4,0,.2,1) forwards .4s}
+@keyframes grow{to{transform:scaleX(1)}}
+.tl .wk{position:absolute;top:0;width:24%;display:flex;flex-direction:column;gap:.7cqw}
+.tl .wk .dot{width:2cqw;height:2cqw;border-radius:50%;background:#fff;border:.35cqw solid var(--b);margin-top:2.15cqw}
+.tl .wk .k{color:var(--b)}
+.tl .wk .t{font-family:var(--display);font-weight:800;font-size:2.2cqw;line-height:1}
+.tl .wk .s{font-size:1.2cqw;line-height:1.45;color:var(--ink2)}
+.rules{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4cqw}
+.rules div{padding:1cqw 1.2cqw;border-radius:.8cqw;background:var(--b3);border:1px solid var(--b2);font-size:1.15cqw;line-height:1.4;color:var(--ink)}
+.rules b{display:block;font-family:var(--mono);font-size:.8cqw;letter-spacing:.14em;color:var(--b);margin-bottom:.3cqw;text-transform:uppercase}
+
+/* ---------- close ---------- */
+.close{position:absolute;inset:0;display:grid;grid-template-columns:1.1fr 1fr;gap:4cqw;align-items:center}
+.close .big{font-family:var(--display);font-weight:800;font-size:9cqw;line-height:.85}
+.close .big span{color:var(--b)}
+.assign{display:grid;gap:1cqw}
+.assign div{display:grid;grid-template-columns:14cqw 1fr;align-items:center;padding:1cqw 1.4cqw;border:1px dashed var(--faint);border-radius:.8cqw;font-size:1.4cqw;color:var(--mute)}
+.assign b{font-family:var(--mono);font-size:1cqw;color:var(--ink)}
+
+
+/* trimmed layout tweaks */
+.divider .name{margin-bottom:6cqw}
+.mcq.solo{position:absolute;left:50%;top:0;transform:translateX(-50%);width:50cqw;padding:1.3cqw 1.6cqw}
+.mcq.solo .opt{margin-top:.45cqw;padding:.5cqw .9cqw}
+.mcq.solo .meter{margin-top:.8cqw}
+.flow{inset:0 0 2cqw}
+.fcard .s{font-size:1.5cqw}
+.results{position:absolute;inset:0;display:grid;grid-template-columns:1.6fr 1fr;gap:3cqw;align-items:center}
+.results svg{width:100%;height:100%;overflow:visible}
+.stats{display:grid;gap:2.4cqw}
+.stat .v{font-family:var(--display);font-weight:800;font-size:6cqw;line-height:.9;color:var(--b)}
+.stat .k{margin-top:.4cqw;font-size:.95cqw}
+.qm{grid-template-columns:11cqw 1fr}
+[data-title="Roadmap"] .tl{top:8cqw}
+[data-title="Roadmap"] .wk .t{font-size:3.4cqw}
+[data-title="Roadmap"] .wk .s{font-size:1.6cqw}
+[data-title="Roadmap"] .wk .k{font-size:1.1cqw}
+.close-q{margin:auto;font-family:var(--display);font-weight:800;font-size:12cqw;line-height:.9}
+.close-q::first-letter{color:var(--b)}
+
+
+/* model rows (19 models, harder questions, grading) */
+.mrows{position:absolute;inset:0;display:grid;grid-template-rows:repeat(20,1fr);gap:.15cqw}
+.mrows.short{grid-template-rows:none;align-content:center;gap:1.4cqw}
+.mrow{display:grid;grid-template-columns:14cqw 1fr 7cqw;align-items:center;gap:1.2cqw;font-size:1cqw;color:var(--ink2);min-height:0}
+.mrows.short .mrow{font-size:1.5cqw;grid-template-columns:22cqw 1fr 8cqw}
+.mrows.short .mtrack{height:2.6cqw}
+.mrow .nm{text-align:right}
+.mrow.main .nm{font-weight:600;color:var(--ink)}
+.mrow .mv{font-family:var(--mono);font-size:.85cqw;color:var(--mute)}
+.mrows.short .mv{font-size:1.2cqw;color:var(--ink)}
+.mrow.sep .k{align-self:end}
+.mtrack{position:relative;height:72%;background:var(--wash);border-radius:.3cqw}
+.mtrack::after{content:"";position:absolute;left:95%;top:-.2cqw;bottom:-.2cqw;border-left:2px dashed var(--b2)}
+.mpy{position:absolute;left:0;top:0;bottom:0;width:calc(var(--py) * 1%);background:#94a3b8;border-radius:.3cqw 0 0 .3cqw}
+.mtool{position:absolute;top:0;bottom:0;left:calc(var(--py) * 1%);width:calc((var(--tool) - var(--py)) * 1%);background:var(--b);transform-origin:left;transform:scaleX(0)}
+.on .mtool{animation:grow .7s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.2s + var(--i) * .06s)}
+.grade .mrow:nth-child(1) .mtool{background:#94a3b8}
+.grade .mrow:nth-child(2) .mtool{background:#cbd5e1}
+.mleg{position:absolute;right:5cqw;top:5cqw;display:flex;gap:1.6cqw;font-size:1cqw;color:var(--mute)}
+.mleg i{display:inline-block;width:1cqw;height:1cqw;border-radius:.2cqw;margin-right:.5cqw;vertical-align:-.1cqw}
+
+/* ---------- presenter view ---------- */
+#presenter{display:none}
+body.presenter{place-items:stretch;background:#111827}
+body.presenter #presenter{display:grid;position:fixed;inset:0;grid-template-columns:62vw 1fr;grid-template-rows:auto 1fr;gap:1.4vw;padding:1.4vw;
+  color:#e5e7eb;font-family:var(--body);pointer-events:none}
+body.presenter #stage{position:fixed;left:1.4vw;top:4.6vw;width:62vw;z-index:10}
+#presenter .bar{grid-column:1/3;display:flex;gap:2vw;align-items:baseline;font-family:var(--mono);font-size:1.1vw;color:#9ca3af}
+#presenter .bar b{color:#fff;font-size:1.8vw}
+#presenter .notes{grid-column:2;grid-row:2;overflow:auto;font-size:1.25vw;line-height:1.5;pointer-events:auto}
+#presenter .next{font-family:var(--mono);font-size:1vw;color:#9ca3af;margin-top:1.6vw}
+aside.notes{display:none}
+
+/* ---------- reduced motion: show every final state, no movement ---------- */
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0s!important;animation-iteration-count:1!important;animation-delay:0s!important;transition:none!important}}
+body.still *,body.still *::before,body.still *::after{animation-duration:0s!important;animation-iteration-count:1!important;animation-delay:0s!important;transition:none!important}
+</style>
+</head>
+<body>
+<div id="stage" aria-live="polite">
+
+<section class="slide" data-title="CORA">
+  <div class="title-wrap">
+    <div>
+      <div class="t1">C<span>O</span>RA</div>
+      <div class="t2">Cognitive Operator Reactor Assistant</div>
+      <div class="t3">Mason Mines · Dec 17, 2026</div>
+    </div>
+    <svg id="title-graph" viewBox="0 0 640 460" aria-hidden="true">
+      <line x1="120" y1="110" x2="300" y2="200" style="--i:0"/><line x1="300" y1="200" x2="480" y2="100" style="--i:1"/>
+      <line x1="300" y1="200" x2="330" y2="360" style="--i:2"/><line x1="120" y1="110" x2="90" y2="300" style="--i:3"/>
+      <line x1="90" y1="300" x2="330" y2="360" style="--i:4"/><line x1="480" y1="100" x2="560" y2="260" style="--i:5"/>
+      <line x1="560" y1="260" x2="330" y2="360" style="--i:6"/><line x1="300" y1="200" x2="560" y2="260" style="--i:7"/>
+      <line x1="90" y1="300" x2="200" y2="420" style="--i:8"/><line x1="560" y1="260" x2="600" y2="410" style="--i:9"/>
+      <circle cx="120" cy="110" r="22" style="--i:0"/><circle cx="480" cy="100" r="20" style="--i:1"/>
+      <circle cx="90" cy="300" r="18" style="--i:2"/><circle cx="330" cy="360" r="24" style="--i:3"/>
+      <circle cx="560" cy="260" r="20" style="--i:4"/><circle cx="200" cy="420" r="14" style="--i:5"/>
+      <circle cx="600" cy="410" r="14" style="--i:6"/>
+      <circle class="hot" cx="300" cy="200" r="32" style="--i:7"/>
+      <text x="300" y="258" text-anchor="middle">decay heat</text>
+      <text x="120" y="70" text-anchor="middle">fission products</text>
+      <text x="480" y="62" text-anchor="middle">shutdown</text>
+    </svg>
+  </div>
+  <aside class="notes" data-who="Mason">This is CORA, a study tool for the PULSTAR and NE 235 course material. I'll explain what it is, show it live, and then spend most of the time on the eval work from this semester.</aside>
+</section>
+
+<section class="slide divider" data-title="What it is">
+  <div class="num">01</div>
+  <div class="name">What it is</div>
+  <div class="rail"><div class="on"><b>01</b>What it is</div><div><b>02</b>Demo</div><div><b>03</b>Evals</div><div><b>04</b>Next</div></div>
+  <aside class="notes" data-who="Mason">Quick version first.</aside>
+</section>
+
+<section class="slide" data-title="How it works">
+  <h1>How it works</h1>
+  <div class="viz">
+    <div class="flow">
+      <div class="fcard card click"><b>1</b><div class="t">Upload</div><div class="s">Course PDFs</div><div class="n"><strong>18</strong>documents</div></div>
+      <div class="fcard card click"><b>2</b><div class="t">Build graph</div><div class="s">Passages and concepts in Neo4j</div><div class="n"><strong>1,245</strong>concepts</div></div>
+      <div class="fcard card gate click"><b>3</b><div class="t">Publish</div><div class="s">Admin picks what students see</div></div>
+      <div class="fcard card click"><b>4</b><div class="t">Learn</div><div class="s">Lessons, quizzes, chat, review</div><div class="n"><strong>314</strong>citable passages</div></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">An instructor uploads course PDFs. The graph builder, which started as Neo4j's open-source LLM graph builder, splits them into passages and pulls out concepts. An admin publishes documents, and the student side only ever reads published ones. Students then get lessons, quizzes, chat and review cards, and every answer links back to a passage. Under the hood it's React, FastAPI, Neo4j and Postgres. Signed-in users get OpenAI; guests get a free Groq model that rate-limits, so I'll demo signed in.</aside>
+</section>
+
+<section class="slide divider" data-title="Demo">
+  <div class="num">02</div>
+  <div class="name">Demo</div>
+  <div class="rail"><div><b>01</b>What it is</div><div class="on"><b>02</b>Demo</div><div><b>03</b>Evals</div><div><b>04</b>Next</div></div>
+  <aside class="notes" data-who="Mason">Switching to the laptop.</aside>
+</section>
+
+<section class="slide" data-title="Pages">
+  <h1>The pages, in <em>demo order</em></h1>
+  <div class="viz">
+    <div class="tour">
+      <div class="page card click" data-ring="1"><span class="no">1</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>
+        <div class="t">Home</div><div class="s">Progress across concepts, and where to resume.</div><div class="r">/student</div></div>
+      <div class="page card click" data-ring="1"><span class="no">2</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><path d="M4 5h7a3 3 0 013 3v11a2 2 0 00-2-2H4zM20 5h-4a2 2 0 00-2 2"/></svg>
+        <div class="t">Learn</div><div class="s">Guided lesson built from published passages.</div><div class="r">Learn tab</div></div>
+      <div class="page card click" data-ring="1"><span class="no">3</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>
+        <div class="t">Assess</div><div class="s">Adaptive quiz; difficulty follows a per-concept mastery score.</div><div class="r">Learn tab</div></div>
+      <div class="page card click" data-ring="1"><span class="no">4</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        <div class="t">Ask</div><div class="s">Chat that answers only with cited passages.</div><div class="r">Chat tab</div></div>
+      <div class="page card click" data-ring="1"><span class="no">5</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="11" cy="18" r="2.5"/><path d="M8 7l7.5 1M7 8l3 8M16.5 10l-4 6"/></svg>
+        <div class="t">Explore</div><div class="s">Search and walk the concept graph.</div><div class="r">Explore tab</div></div>
+      <div class="page card click" data-ring="1"><span class="no">6</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 012 2v10"/></svg>
+        <div class="t">Review</div><div class="s">Spaced-repetition flashcards from passages.</div><div class="r">Learn tab</div></div>
+      <div class="page card click" data-ring="1"><span class="no">7</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg>
+        <div class="t">Sources</div><div class="s">Open the original PDF in a popup over the page.</div><div class="r">from any citation</div></div>
+      <div class="page card admin click" data-ring="2"><span class="no">8</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2.5"/></svg>
+        <div class="t">CORA admin</div><div class="s">Upload, publish and unpublish documents; see users.</div><div class="r">admin role</div></div>
+      <div class="page card admin click" data-ring="2"><span class="no">9</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+        <div class="t">Graph builder</div><div class="s">Neo4j's builder: extraction settings, graph preview. Restyled Dec 14.</div><div class="r">/app</div></div>
+      <div class="page card new click" data-ring="2">
+        <div class="k" style="color:var(--b)">watch for</div>
+        <div class="s" style="font-size:1.2cqw">Every answer and card links to a <b>passage</b>. Click one: that's the publish boundary working.</div></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">This is my run sheet. Student side first, signed in: Home, then a Learn lesson, an Assess quiz, Ask a question and open a citation, the Explore graph, Review cards, and the source popup. Then the admin side: publishing a document, and the graph builder, which I restyled on Monday after a CSS layer bug broke its buttons. (≈30 s, then go live)</aside>
+</section>
+
+<section class="slide" data-title="Assess today">
+  <h1>Quizzes today: adaptive <em>multiple choice</em></h1>
+  <div class="viz">
+    <div class="two">
+      <div class="points">
+        <div class="click"><b>Picks the difficulty</b>from each concept's mastery score, which the student can see.</div>
+        <div class="click"><b>Graded on the server</b>by answer index. No LLM judge, nothing to argue about.</div>
+        <div class="click"><b>Explains with a source</b>The explanation links back to the passage it came from.</div>
+      </div>
+      <div class="mock card mcq">
+        <div class="cursor"></div>
+        <div class="bar"><span class="k">question 3 of 5 · reactivity feedback</span><span class="chip a">medium</span></div>
+        <div style="font-size:1.45cqw;color:var(--ink)">Fuel temperature rises suddenly. Which reactivity feedback responds first?</div>
+        <div class="opt"><span class="l">A</span>Moderator temperature coefficient</div>
+        <div class="opt pick"><span class="l">B</span>Doppler (fuel temperature) coefficient</div>
+        <div class="opt"><span class="l">C</span>Void coefficient</div>
+        <div class="opt"><span class="l">D</span>Soluble boron worth</div>
+        <div class="verdict" style="margin-top:1cqw;font-weight:600;color:var(--good)">✓ Correct</div>
+        <div class="why" style="font-size:1.1cqw">Doppler broadening happens inside the fuel, so it acts before heat reaches the moderator. <span class="chip r">source passage ↗</span></div>
+        <div class="meter"><span>mastery</span><div class="tube"><div class="fill"></div></div><span class="pct"></span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">This is what a quiz looks like now. It picks difficulty from your mastery on that concept, grades on the server by answer index, and explains with a link to the passage. Your mastery bar moves. The limitation: it's only four-option multiple choice. We'll come back to that in part four. (≈30 s)</aside>
+</section>
+
+<section class="slide divider" data-title="Evals">
+  <div class="num">03</div>
+  <div class="name">Evals</div>
+  <div class="rail"><div><b>01</b>What it is</div><div><b>02</b>Demo</div><div class="on"><b>03</b>Evals</div><div><b>04</b>Next</div></div>
+  <aside class="notes" data-who="Mason">This is the main update since you last saw CORA.</aside>
+</section>
+
+<section class="slide" data-title="PIE">
+  <h1>Physics-graded questions</h1>
+  <div class="viz" style="display:flex;flex-direction:column;gap:1.6cqw">
+    <div class="vplan" style="position:relative;flex:1;min-height:0">
+      <div class="qc card"><div class="k" style="margin-bottom:.5cqw">NRC GFE template</div>For steam at <span class="n">310</span> psia and <span class="n">630</span> °F, what is the approximate amount of superheat?<div class="key">key: 209.6 °F</div></div>
+      <div class="anchor"><div class="ring">✓</div><div class="k">anchor check</div></div>
+      <div class="fan">
+        <div class="qc card" style="top:4%;--i:0">… <span class="n">490</span> psia and <span class="n">860</span> °F …<div class="key">key: 395 °F</div></div>
+        <div class="qc card" style="top:30%;--i:1">… <span class="n">850</span> psia and <span class="n">940</span> °F …<div class="key">key: 414.7 °F</div></div>
+        <div class="qc card" style="top:56%;--i:2">… <span class="n">650</span> psia and <span class="n">940</span> °F …<div class="key">key: 445.1 °F</div></div>
+      </div>
+    </div>
+    <div class="arms click">
+      <span class="arm" style="--c:#cbd5e1"><b>A0</b>closed book</span>
+      <span class="arm" style="--c:#94a3b8"><b>A1</b>Python shell</span>
+      <span class="arm" style="--c:#b45309"><b>A2</b>printed steam tables</span>
+      <span class="arm" style="--c:#dc2626"><b>B</b>steam-property tool</span>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">This came out of my COMP 590 project, PIVOT, with Yewon. When CORA writes a quiz, the model has to solve the problem to write the key, and without tools models miss steam-table questions about a third of the time. So we built PIE, physics-informed evals. We take a vetted NRC exam question and check that physics code reproduces its key. Then we generate new versions at fresh conditions, with keys computed by IAPWS code, so nothing can be memorized. We ran an agent four ways: closed book, with a Python shell, with printed steam tables, and with a steam-property tool. Answers are graded by code within one percent.</aside>
+</section>
+
+<section class="slide" data-title="Results">
+  <h1>Results</h1>
+  <div class="viz">
+    <div class="results">
+      <svg viewBox="0 0 640 380" aria-label="Accuracy by setup for two models, with 95% intervals">
+        <g class="grid"><line x1="70" y1="50" x2="640" y2="50"/><line x1="70" y1="190" x2="640" y2="190"/></g>
+        <line class="ax" x1="70" y1="330" x2="640" y2="330"/>
+        <text class="lab" x="60" y="54" text-anchor="end">100%</text><text class="lab" x="60" y="194" text-anchor="end">50%</text><text class="lab" x="60" y="334" text-anchor="end">0</text>
+        <line class="target" x1="70" y1="64" x2="640" y2="64"/><text class="lab target-lab" x="74" y="58">target 95%</text>
+        <rect class="bar" x="100" y="138.8" width="46" height="191.2" fill="#cbd5e1" style="--i:0"/>
+        <g class="ci" style="--i:0"><line x1="123" y1="173.8" x2="123" y2="109.6"/><line x1="116" y1="109.6" x2="130" y2="109.6"/><line x1="116" y1="173.8" x2="130" y2="173.8"/></g>
+        <text class="val" x="123" y="99.6" text-anchor="middle" style="--i:0">68</text>
+        <rect class="bar" x="158" y="134.0" width="46" height="196.0" fill="#94a3b8" style="--i:1"/>
+        <g class="ci" style="--i:1"><line x1="181" y1="169.0" x2="181" y2="105.7"/><line x1="174" y1="105.7" x2="188" y2="105.7"/><line x1="174" y1="169.0" x2="188" y2="169.0"/></g>
+        <text class="val" x="181" y="95.7" text-anchor="middle" style="--i:1">70</text>
+        <rect class="bar" x="216" y="101.2" width="46" height="228.8" fill="#b45309" style="--i:2"/>
+        <g class="ci" style="--i:2"><line x1="239" y1="133.7" x2="239" y2="79.7"/><line x1="232" y1="79.7" x2="246" y2="79.7"/><line x1="232" y1="133.7" x2="246" y2="133.7"/></g>
+        <text class="val" x="239" y="69.7" text-anchor="middle" style="--i:2">82</text>
+        <rect class="bar" x="274" y="78.0" width="46" height="252.0" fill="#dc2626" style="--i:3"/>
+        <g class="ci" style="--i:3"><line x1="297" y1="106.3" x2="297" y2="63.2"/><line x1="290" y1="63.2" x2="304" y2="63.2"/><line x1="290" y1="106.3" x2="304" y2="106.3"/></g>
+        <text class="val" x="297" y="53.2" text-anchor="middle" style="--i:3">90</text>
+        <text class="grp" x="210" y="362" text-anchor="middle">gpt-5.6-luna</text>
+        <rect class="bar" x="400" y="124.8" width="46" height="205.2" fill="#cbd5e1" style="--i:4"/>
+        <g class="ci" style="--i:4"><line x1="423" y1="159.2" x2="423" y2="97.9"/><line x1="416" y1="97.9" x2="430" y2="97.9"/><line x1="416" y1="159.2" x2="430" y2="159.2"/></g>
+        <text class="val" x="423" y="87.9" text-anchor="middle" style="--i:4">73</text>
+        <rect class="bar" x="458" y="124.8" width="46" height="205.2" fill="#94a3b8" style="--i:5"/>
+        <g class="ci" style="--i:5"><line x1="481" y1="159.2" x2="481" y2="97.9"/><line x1="474" y1="97.9" x2="488" y2="97.9"/><line x1="474" y1="159.2" x2="488" y2="159.2"/></g>
+        <text class="val" x="481" y="87.9" text-anchor="middle" style="--i:5">73</text>
+        <rect class="bar" x="516" y="87.2" width="46" height="242.8" fill="#b45309" style="--i:6"/>
+        <g class="ci" style="--i:6"><line x1="539" y1="117.8" x2="539" y2="69.3"/><line x1="532" y1="69.3" x2="546" y2="69.3"/><line x1="532" y1="117.8" x2="546" y2="117.8"/></g>
+        <text class="val" x="539" y="59.3" text-anchor="middle" style="--i:6">87</text>
+        <rect class="bar" x="574" y="73.2" width="46" height="256.8" fill="#dc2626" style="--i:7"/>
+        <g class="ci" style="--i:7"><line x1="597" y1="100.7" x2="597" y2="60.1"/><line x1="590" y1="60.1" x2="604" y2="60.1"/><line x1="590" y1="100.7" x2="604" y2="100.7"/></g>
+        <text class="val" x="597" y="50.1" text-anchor="middle" style="--i:7">92</text>
+        <text class="grp" x="510" y="362" text-anchor="middle">gpt-5.6-terra</text>
+      </svg>
+      <div class="stats">
+        <div class="stat click"><div class="v">+20</div><div class="k">points, shell → tool</div></div>
+        <div class="stat click"><div class="v">92/95</div><div class="k">right when the tool was called</div></div>
+        <div class="stat click"><div class="v">6.7k</div><div class="k">tokens per right answer (tables: 16.8k)</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">Held-out set: 20 questions, three trials each. Grey is closed book and the shell, amber is printed tables, red is the tool. With the tool the smaller model got 90 percent and the larger one 92, about 20 points above the shell. We missed our 95 percent target, and the intervals are wide with only 20 questions. When the agent called the tool it was right 92 of 95 times. Most remaining misses were one badly worded question and answers it never submitted. The tool costs more tokens than the shell and far fewer than tables. 888 dev runs and 480 held-out runs, all traces kept.</aside>
+</section>
+
+<section class="slide" data-title="19 models">
+  <h1>19 models</h1>
+  <div class="mleg"><span><i style="background:#94a3b8"></i>Python shell</span><span><i style="background:var(--b)"></i>gain with steam tool</span></div>
+  <div class="viz">
+    <div class="mrows">
+        <div class="mrow main"><span class="nm">gpt-5.6-luna</span><div class="mtrack"><i class="mpy" style="--py:70"></i><i class="mtool" style="--py:70;--tool:90;--i:0"></i></div><span class="mv">70 → 90</span></div>
+        <div class="mrow main"><span class="nm">gpt-5.6-terra</span><div class="mtrack"><i class="mpy" style="--py:73"></i><i class="mtool" style="--py:73;--tool:92;--i:1"></i></div><span class="mv">73 → 92</span></div>
+        <div class="mrow sep"><span></span><span class="k">17 more models · practice set, 1 try each</span><span></span></div>
+        <div class="mrow "><span class="nm">Qwen3.5 9B</span><div class="mtrack"><i class="mpy" style="--py:55"></i><i class="mtool" style="--py:55;--tool:100;--i:2"></i></div><span class="mv">55 → 100</span></div>
+        <div class="mrow "><span class="nm">DeepSeek V4 Flash</span><div class="mtrack"><i class="mpy" style="--py:40"></i><i class="mtool" style="--py:40;--tool:100;--i:3"></i></div><span class="mv">40 → 100</span></div>
+        <div class="mrow "><span class="nm">Claude Haiku 5.5</span><div class="mtrack"><i class="mpy" style="--py:72"></i><i class="mtool" style="--py:72;--tool:98;--i:4"></i></div><span class="mv">72 → 98</span></div>
+        <div class="mrow "><span class="nm">GLM 4.7 Flash</span><div class="mtrack"><i class="mpy" style="--py:40"></i><i class="mtool" style="--py:40;--tool:95;--i:5"></i></div><span class="mv">40 → 95</span></div>
+        <div class="mrow "><span class="nm">LFM 2.5 24B</span><div class="mtrack"><i class="mpy" style="--py:35"></i><i class="mtool" style="--py:35;--tool:90;--i:6"></i></div><span class="mv">35 → 90</span></div>
+        <div class="mrow "><span class="nm">MiniMax M3.1 Flash</span><div class="mtrack"><i class="mpy" style="--py:60"></i><i class="mtool" style="--py:60;--tool:90;--i:7"></i></div><span class="mv">60 → 90</span></div>
+        <div class="mrow "><span class="nm">Granite 4.2 8B</span><div class="mtrack"><i class="mpy" style="--py:15"></i><i class="mtool" style="--py:15;--tool:65;--i:8"></i></div><span class="mv">15 → 65</span></div>
+        <div class="mrow "><span class="nm">Grok 4.20</span><div class="mtrack"><i class="mpy" style="--py:45"></i><i class="mtool" style="--py:45;--tool:65;--i:9"></i></div><span class="mv">45 → 65</span></div>
+        <div class="mrow "><span class="nm">Nemotron 3 Nano</span><div class="mtrack"><i class="mpy" style="--py:10"></i><i class="mtool" style="--py:10;--tool:60;--i:10"></i></div><span class="mv">10 → 60</span></div>
+        <div class="mrow "><span class="nm">Mistral Small 3.2</span><div class="mtrack"><i class="mpy" style="--py:15"></i><i class="mtool" style="--py:15;--tool:50;--i:11"></i></div><span class="mv">15 → 50</span></div>
+        <div class="mrow "><span class="nm">gpt-oss-20b</span><div class="mtrack"><i class="mpy" style="--py:25"></i><i class="mtool" style="--py:25;--tool:50;--i:12"></i></div><span class="mv">25 → 50</span></div>
+        <div class="mrow "><span class="nm">Kimi K2.5</span><div class="mtrack"><i class="mpy" style="--py:10"></i><i class="mtool" style="--py:10;--tool:45;--i:13"></i></div><span class="mv">10 → 45</span></div>
+        <div class="mrow "><span class="nm">GPT-4o-mini</span><div class="mtrack"><i class="mpy" style="--py:10"></i><i class="mtool" style="--py:10;--tool:40;--i:14"></i></div><span class="mv">10 → 40</span></div>
+        <div class="mrow "><span class="nm">Gemma 4 26B</span><div class="mtrack"><i class="mpy" style="--py:0"></i><i class="mtool" style="--py:0;--tool:30;--i:15"></i></div><span class="mv">0 → 30</span></div>
+        <div class="mrow "><span class="nm">Nova Micro</span><div class="mtrack"><i class="mpy" style="--py:8"></i><i class="mtool" style="--py:8;--tool:18;--i:16"></i></div><span class="mv">8 → 18</span></div>
+        <div class="mrow "><span class="nm">Llama 3.1 8B</span><div class="mtrack"><i class="mpy" style="--py:0"></i><i class="mtool" style="--py:0;--tool:0;--i:17"></i></div><span class="mv">0 → 0</span></div>
+        <div class="mrow "><span class="nm">Command R7B</span><div class="mtrack"><i class="mpy" style="--py:0"></i><i class="mtool" style="--py:0;--tool:0;--i:18"></i></div><span class="mv">0 → 0</span></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">Every model we ran, on one chart. Grey is accuracy with only a Python shell, red is what the steam tool added. The top two rows are the main, pre-registered study: two GPT models on 20 held-out questions, three tries each, 70 and 73 percent with Python, 90 and 92 with the tool. Below that are seventeen more models from different labs, run as a quick test on the practice set with one try each. The tool helped fifteen of them, often by thirty to sixty points. A nine-billion-parameter Qwen model went from 55 to 100. The two at the bottom almost never managed to call the tool within 15 turns. Some strong models do poorly, because on chained problems small rounding errors and guessed values compound. These seventeen are what the NURETH-22 paper will run properly.</aside>
+</section>
+
+<section class="slide" data-title="Four models">
+  <h1>Four models, four setups</h1>
+  <div class="viz">
+    <div class="results" style="grid-template-columns:1fr;grid-template-rows:100%;justify-items:center">
+      <svg viewBox="0 0 640 380" style="width:auto;height:100%;max-width:100%" aria-label="Accuracy of the four setups for four models">
+        <g class="grid"><line x1="70" y1="50" x2="640" y2="50"/><line x1="70" y1="190" x2="640" y2="190"/></g>
+        <line class="ax" x1="70" y1="330" x2="640" y2="330"/>
+        <text class="lab" x="60" y="54" text-anchor="end">100%</text><text class="lab" x="60" y="194" text-anchor="end">50%</text>
+        <rect class="bar" x="90" y="139.6" width="24" height="190.4" fill="#cbd5e1" style="--i:0"/>
+        <text class="val" x="102" y="133.6" text-anchor="middle" style="--i:0">68</text>
+        <rect class="bar" x="118" y="134.0" width="24" height="196.0" fill="#94a3b8" style="--i:1"/>
+        <text class="val" x="130" y="128.0" text-anchor="middle" style="--i:1">70</text>
+        <rect class="bar" x="146" y="100.4" width="24" height="229.6" fill="#b45309" style="--i:2"/>
+        <text class="val" x="158" y="94.4" text-anchor="middle" style="--i:2">82</text>
+        <rect class="bar" x="174" y="78.0" width="24" height="252.0" fill="#dc2626" style="--i:3"/>
+        <text class="val" x="186" y="72.0" text-anchor="middle" style="--i:3">90</text>
+        <text class="grp" x="144" y="354" text-anchor="middle">luna</text><text class="lab" x="144" y="372" text-anchor="middle">held-out</text>
+        <rect class="bar" x="230" y="125.6" width="24" height="204.4" fill="#cbd5e1" style="--i:4"/>
+        <text class="val" x="242" y="119.6" text-anchor="middle" style="--i:4">73</text>
+        <rect class="bar" x="258" y="125.6" width="24" height="204.4" fill="#94a3b8" style="--i:5"/>
+        <text class="val" x="270" y="119.6" text-anchor="middle" style="--i:5">73</text>
+        <rect class="bar" x="286" y="86.4" width="24" height="243.6" fill="#b45309" style="--i:6"/>
+        <text class="val" x="298" y="80.4" text-anchor="middle" style="--i:6">87</text>
+        <rect class="bar" x="314" y="72.4" width="24" height="257.6" fill="#dc2626" style="--i:7"/>
+        <text class="val" x="326" y="66.4" text-anchor="middle" style="--i:7">92</text>
+        <text class="grp" x="284" y="354" text-anchor="middle">terra</text><text class="lab" x="284" y="372" text-anchor="middle">held-out</text>
+        <rect class="bar" x="370" y="176.0" width="24" height="154.0" fill="#cbd5e1" style="--i:8"/>
+        <text class="val" x="382" y="170.0" text-anchor="middle" style="--i:8">55</text>
+        <rect class="bar" x="398" y="176.0" width="24" height="154.0" fill="#94a3b8" style="--i:9"/>
+        <text class="val" x="410" y="170.0" text-anchor="middle" style="--i:9">55</text>
+        <rect class="bar" x="426" y="162.0" width="24" height="168.0" fill="#b45309" style="--i:10"/>
+        <text class="val" x="438" y="156.0" text-anchor="middle" style="--i:10">60</text>
+        <rect class="bar" x="454" y="50.0" width="24" height="280.0" fill="#dc2626" style="--i:11"/>
+        <text class="val" x="466" y="44.0" text-anchor="middle" style="--i:11">100</text>
+        <text class="grp" x="424" y="354" text-anchor="middle">Qwen3.5 9B</text><text class="lab" x="424" y="372" text-anchor="middle">practice</text>
+        <rect class="bar" x="510" y="120.0" width="24" height="210.0" fill="#cbd5e1" style="--i:12"/>
+        <text class="val" x="522" y="114.0" text-anchor="middle" style="--i:12">75</text>
+        <rect class="bar" x="538" y="128.4" width="24" height="201.6" fill="#94a3b8" style="--i:13"/>
+        <text class="val" x="550" y="122.4" text-anchor="middle" style="--i:13">72</text>
+        <rect class="bar" x="566" y="78.0" width="24" height="252.0" fill="#b45309" style="--i:14"/>
+        <text class="val" x="578" y="72.0" text-anchor="middle" style="--i:14">90</text>
+        <rect class="bar" x="594" y="55.6" width="24" height="274.4" fill="#dc2626" style="--i:15"/>
+        <text class="val" x="606" y="49.6" text-anchor="middle" style="--i:15">98</text>
+        <text class="grp" x="564" y="354" text-anchor="middle">Claude Haiku 5.5</text><text class="lab" x="564" y="372" text-anchor="middle">practice</text>
+      </svg>
+    </div>
+  </div>
+  <div class="arms" style="justify-content:center;margin-top:1cqw;margin-bottom:1.5cqw">
+    <span class="arm" style="--c:#cbd5e1"><b>A0</b>closed book</span>
+    <span class="arm" style="--c:#94a3b8"><b>A1</b>Python shell</span>
+    <span class="arm" style="--c:#b45309"><b>A2</b>printed steam tables</span>
+    <span class="arm" style="--c:#dc2626"><b>B</b>steam-property tool</span>
+  </div>
+  <aside class="notes" data-who="Mason">All four setups for four models. Luna and terra are the held-out study; Qwen and Haiku are from the practice set, one try. Closed book and a Python shell score about the same, because Python doesn't help without the property data. Printed tables help some, since the model still has to interpolate and guess when values aren't printed. The tool is the most consistent.</aside>
+</section>
+
+<section class="slide" data-title="Harder questions">
+  <h1>Harder question types</h1>
+  <div class="mleg"><span><i style="background:#94a3b8"></i>Python shell</span><span><i style="background:var(--b)"></i>gain with steam tool</span></div>
+  <div class="viz">
+    <div class="mrows short">
+        <div class="mrow "><span class="nm">follow-up · luna</span><div class="mtrack"><i class="mpy" style="--py:75"></i><i class="mtool" style="--py:75;--tool:95;--i:0"></i></div><span class="mv">75 → 95</span></div><div class="mrow "><span class="nm">follow-up · terra</span><div class="mtrack"><i class="mpy" style="--py:83"></i><i class="mtool" style="--py:83;--tool:98;--i:1"></i></div><span class="mv">83 → 98</span></div><div class="mrow "><span class="nm">inverse · luna</span><div class="mtrack"><i class="mpy" style="--py:78"></i><i class="mtool" style="--py:78;--tool:100;--i:2"></i></div><span class="mv">78 → 100</span></div><div class="mrow "><span class="nm">inverse · terra</span><div class="mtrack"><i class="mpy" style="--py:80"></i><i class="mtool" style="--py:80;--tool:100;--i:3"></i></div><span class="mv">80 → 100</span></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">Yewon also tested harder kinds of questions, held-out, 20 per type, three tries. A follow-up asks a second question about the same steam after a condition changes. An inverse question gives the answer and asks for the input, so the agent works backwards. Same gain, 15 to 22 points. They use four simpler lookup templates, so the higher totals don't mean these types are easier.</aside>
+</section>
+
+<section class="slide" data-title="Exam-style grading">
+  <h1>Exam-style grading</h1>
+  <div class="viz">
+    <div class="mrows short grade">
+        <div class="mrow "><span class="nm">memory · right letter</span><div class="mtrack"><i class="mpy" style="--py:0"></i><i class="mtool" style="--py:0;--tool:88;--i:0"></i></div><span class="mv">88%</span></div><div class="mrow "><span class="nm">memory · exact number</span><div class="mtrack"><i class="mpy" style="--py:0"></i><i class="mtool" style="--py:0;--tool:71;--i:1"></i></div><span class="mv">71%</span></div><div class="mrow "><span class="nm">steam tool · exact number</span><div class="mtrack"><i class="mpy" style="--py:0"></i><i class="mtool" style="--py:0;--tool:91;--i:2"></i></div><span class="mv">91%</span></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">Would a bare model actually cost a student points on the real exam? The exam is multiple choice, so we also graded the way it does, by nearest option. Across the twenty held-out questions, answering from memory picks the right letter 88 percent of the time but gives the exact number only 71 percent of the time. With the steam tool, 91 percent are exact. So the right letter can hide a wrong number, and a quiz key built on that number teaches the wrong value.</aside>
+</section>
+
+<section class="slide divider" data-title="Next">
+  <div class="num">04</div>
+  <div class="name">Next</div>
+  <div class="rail"><div><b>01</b>What it is</div><div><b>02</b>Demo</div><div><b>03</b>Evals</div><div class="on"><b>04</b>Next</div></div>
+  <aside class="notes" data-who="Mason">Where this goes.</aside>
+</section>
+
+<section class="slide" data-title="Roadmap">
+  <h1>Roadmap</h1>
+  <div class="viz">
+    <div class="tl" style="height:auto;bottom:0">
+      <div class="rule"></div><div class="prog"></div>
+      <div class="wk" style="left:0;width:31%"><div class="dot"></div><div class="k">Dec 4</div><div class="t">PIVOT</div><div class="s">2 models, results frozen</div></div>
+      <div class="wk" style="left:34.5%;width:31%"><div class="dot"></div><div class="k">Jan 31</div><div class="t">NURETH-22</div><div class="s">More models, including open-weight</div></div>
+      <div class="wk" style="left:69%;width:31%"><div class="dot"></div><div class="k">2027</div><div class="t">In CORA</div><div class="s">Tool answers, grader checks quiz keys</div></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">PIVOT is done and its results are frozen. For the NURETH-22 paper, due January 31, the same four setups run on many more models, including open-weight ones a lab could host on-site, with more questions and the vague one reworded. After that the tool and grader go into CORA: the tool to answer students, the grader to check every numeric key CORA writes before a student sees it.</aside>
+</section>
+
+<section class="slide" data-title="Question types">
+  <h1>More question types</h1>
+  <div class="viz">
+    <div class="qgrid">
+      <div class="qm card"><div class="info"><div class="t">Numeric</div></div>
+        <div class="stagebox num">
+          <div class="prompt">Steam at 310 psia, 630 °F. Degrees of superheat?</div>
+          <div class="box"><span class="typed">209.6</span><span class="unit">°F</span></div>
+          <div class="line"><div class="band"></div><div class="keym"></div><div class="ans"></div></div>
+          <div class="ticks"><span>key 209.6 °F ± 1%</span></div>
+          <span class="ok chip g">✓</span>
+        </div></div>
+      <div class="qm card"><div class="info"><div class="t">Ordering</div></div>
+        <div class="stagebox ord">
+          <div class="it" style="--a:4.8cqw;--b:0"><span class="g">⋮⋮</span>Verify shutdown margin</div>
+          <div class="it" style="--a:0;--b:2.4cqw"><span class="g">⋮⋮</span>Withdraw shim rods</div>
+          <div class="it" style="--a:7.2cqw;--b:4.8cqw"><span class="g">⋮⋮</span>Monitor count rate</div>
+          <div class="it" style="--a:2.4cqw;--b:7.2cqw"><span class="g">⋮⋮</span>Declare criticality</div>
+        </div></div>
+      <div class="qm card"><div class="info"><div class="t">Source page</div></div>
+        <div class="stagebox src">
+          <div class="pg"><div class="ln"></div><div class="ln" style="width:80%"></div><div class="fig">FIGURE</div><div class="ln"></div><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln" style="width:60%"></div><div class="hl"></div></div>
+          <div class="q">Using the figure, which control rod is the regulating rod?</div>
+          <span class="tag chip r">PDF page ↗</span>
+        </div></div>
+      <div class="qm card"><div class="info"><div class="t">Diagram labels</div></div>
+        <div class="stagebox lbl">
+          <svg viewBox="0 0 200 120" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="20" y="20" width="60" height="80" rx="6"/><rect x="34" y="34" width="32" height="40" rx="3" stroke="#dc2626"/><path d="M80 40h50v-14h40M80 80h50v20h40"/><circle cx="140" cy="90" r="12"/><rect x="160" y="20" width="30" height="80" rx="4"/></svg>
+          <div class="pin"></div><div class="pin p2"></div>
+          <div class="tray"><span class="chip ghost">Core</span><span class="chip">Pump</span><span class="chip">Heat exchanger</span></div>
+          <span class="chip fly" style="--dx:calc(100% + 13cqw);--dy:1.2cqw">Core</span>
+        </div></div>
+    </div>
+  </div>
+  <aside class="notes" data-who="Mason">Ideas for quizzes beyond multiple choice. Numeric answers graded within a tolerance, using the same physics-computed keys as PIE. Ordering steps in a procedure. Showing the original page next to the question, which is easy because every passage already stores its page number. And labelling diagrams. All four can be graded by rules, with no LLM judging. The course PDFs have about 2,500 embedded images to work with.</aside>
+</section>
+
+<section class="slide" data-title="Questions">
+  <div class="close-q">Questions?</div>
+  <aside class="notes" data-who="Mason">Questions.</aside>
+</section>
+
+<div id="progress"></div>
+<div class="foot"><span>CORA · grad student onboarding · Mines</span><span id="pageno"></span></div>
+</div>
+
+<div id="presenter">
+  <div class="bar"><span>slide <b id="p-num">1</b> / <span id="p-total"></span></span><span>elapsed <b id="p-time">0:00</b></span><span>target 20:00</span></div>
+  <div class="notes"><div id="p-notes"></div><div class="next" id="p-next"></div></div>
+</div>
+
+<script>
+"use strict";
+// Navigation engine, trimmed from the PIVOT deck: keyboard, click, hash, presenter view.
+// The slide-specific motion is all CSS: animations start when a slide gets the .on class.
+const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let still = reduceQuery.matches || new URLSearchParams(location.search).get("motion") === "off";
+function setStill(v){ still = v; document.body.classList.toggle("still", v); }
+setStill(still);
+
+const slides = [...document.querySelectorAll(".slide")];
+let current = -1, startedAt = null;
+
+// Extra click steps that aren't plain .click reveals (e.g. highlighting the starter projects).
+const EXTRA = {};
+
+function show(i){
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  const showAll = new URLSearchParams(location.search).get("clicks") === "all";
+  slides.forEach((s, k) => s.classList.toggle("on", k === i));
+  current = i;
+  const s = slides[i];
+  s.querySelectorAll(".click").forEach(n => n.classList.toggle("in", showAll));
+  // Restart this slide's CSS animations from frame 0 each time it is shown.
+  s.getAnimations({subtree: true}).forEach(a => { if (a instanceof CSSAnimation) { a.cancel(); a.play(); } });
+  document.getElementById("progress").style.width = `${100*(i+1)/slides.length}%`;
+  document.getElementById("pageno").textContent = `${i+1} / ${slides.length}`;
+  if (location.hash !== `#${i+1}`) history.replaceState(null, "", `#${i+1}`);
+  updatePresenter();
+}
+function updatePresenter(){
+  const s = slides[current];
+  document.getElementById("p-num").textContent = current + 1;
+  document.getElementById("p-total").textContent = slides.length;
+  const notes = [...s.querySelectorAll("aside.notes")].map(n => n.innerHTML).join("<br><br>");
+  document.getElementById("p-notes").innerHTML = notes || "<i>no notes</i>";
+  const next = slides[current + 1];
+  document.getElementById("p-next").textContent = next ? `next: ${next.dataset.title}` : "last slide";
+}
+setInterval(() => {
+  if (!startedAt) return;
+  const sec = Math.floor((Date.now() - startedAt)/1000);
+  document.getElementById("p-time").textContent = `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`;
+}, 500);
+function next(){
+  if (!startedAt) startedAt = Date.now();
+  const s = slides[current];
+  // Reveal parts in ring order (data-ring 1, 2 …), then any part without a ring.
+  const order = n => n.dataset.ring ? +n.dataset.ring : 99;
+  const part = [...s.querySelectorAll(".click:not(.in)")].sort((a, b) => order(a) - order(b))[0];
+  if (part) {
+    const ring = part.dataset.ring;
+    if (ring) s.querySelectorAll(`.click[data-ring="${ring}"]`).forEach(n => n.classList.add("in"));
+    else part.classList.add("in");
+    return;
+  }
+  if (EXTRA[s.dataset.title] && EXTRA[s.dataset.title](s)) return;
+  show(current + 1);
+}
+function prev(){ show(current - 1); }
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (["ArrowRight","PageDown"," ","Enter"].includes(e.key)) { e.preventDefault(); next(); }
+  else if (["ArrowLeft","PageUp","Backspace"].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === "Home") show(0);
+  else if (e.key === "End") show(slides.length - 1);
+  else if (e.key === "n" || e.key === "N") { document.body.classList.toggle("presenter"); updatePresenter(); }
+  else if (e.key === "m" || e.key === "M") { setStill(!still); show(current); }
+});
+document.getElementById("stage").addEventListener("click", e => { if (e.clientX < innerWidth*0.2) prev(); else next(); });
+window.addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1), 10); if (n && n-1 !== current) show(n-1); });
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
